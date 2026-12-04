@@ -200,10 +200,15 @@ def main():
     ap.add_argument("--out-dir", type=Path, required=True, help="Run output directory")
     ap.add_argument("--plot-title", type=str, default=None, help="Dashboard display title")
     ap.add_argument("--skip-stage-a", action="store_true", help="Reuse existing intermediates/stage_a_summary.json")
-    ap.add_argument("--use-seeds", action="store_true", help="Use intermediates/seeds/site_*_seed.json instead of dynamic Stage B synthesis")
+    ap.add_argument("--stage-a-only", action="store_true", help="Write the Stage A dashboard and site brief, then stop")
+    ap.add_argument("--skip-render-pack", action="store_true", help="Finish at the Story Mode dashboard without fetching satellite imagery")
+    ap.add_argument("--local-dem-only", action="store_true", help="Require local terrain data")
     ap.add_argument("--validate-only", action="store_true", help="Run Pre-Render Geometry & Raster Gate only")
     ap.add_argument("--strict-gate", action="store_true", help="Fail on built-up/pier warnings as well as errors")
     ap.add_argument("--no-rag", action="store_true", help="Disable NEST-Portable-RAG-v3 code & precedent retrieval")
+    ap.add_argument("--model", help="Installed Ollama model for new proposal seeds; auto-select when exactly one is installed")
+    ap.add_argument("--ollama-port", type=int, default=11434, help="Local Ollama port (default: 11434)")
+    ap.add_argument("--ollama-gpu-layers", type=int, default=None, help="Ollama GPU layer count (0 for CPU)")
     args = ap.parse_args()
 
     data_dir = args.data_dir if args.data_dir.is_absolute() else (ROOT / args.data_dir)
@@ -237,8 +242,8 @@ def main():
             f"# Architect Agent Brief & Site Context — {plot_title}",
             "",
             "## Independent Engine Intervention Model (No Combined Projects)",
-            "- **Each of the 3 engines (`Crystals`, `Cells`, `Corals`) proposes its own independent project(s)** — **NO combined or merged projects**.",
-            "- **Resource-Coverage Rule:** Each engine MUST propose **at least 1 project (`1–3` per engine, `3–9` total)** and must utilize **all active site resources** on this plot (Water, Food, Sun, Air, People, Nature). If one `50–70 feddan` project captures all active plot resources for that engine, propose `1` project; if untapped resources sit in another zone, propose `2–3` projects so every resource is used.",
+            "- Projects are independently led by a suitable engine (`Crystals`, `Cells`, or `Corals`); select sites on their merits without requiring every engine to lead a project. No combined or merged projects.",
+            "- Use the actual Stage A spatial-force scores and mapped evidence; describe proposed uses as hypotheses rather than verified resource use.",
             "- Author `intermediates/seeds/site_1_seed.json`..`site_<K>_seed.json` (`K = 3..9`), reading **only this file**.",
             "",
             "## Creative & Site-Grounding Contract (Mandatory)",
@@ -251,7 +256,7 @@ def main():
             "7. **Signature Spatial Diagram:** Pair grounded daily human life with **one unmistakable architectural gesture / footprint move** per site (use `ring`, `crescent`, `stepped_terrace`, `spine`, `fan`, `courtyard`, `l_shape`, `pier`, or `bar` in `volumes[].archetype` so the site plan reads as a bold spatial diagram).",
             "",
             "## Compact Seed Schema (`intermediates/seeds/site_<N>_seed.json`)",
-            "Required keys: `rank`, `candidate_rank`, `engine` (`crystals|cells|corals`), `resources_utilized` (list of plot resources used), `resource_coverage_rationale` (1 sentence explaining why 1 project sufficed or why 2–3 were needed for this engine), `title`, `subtitle`, `nature_hero`, `strategy`, `tier`, `idiom`, `precedent`, `concept_register`, `is_water`, `target_feddans`, `site_bearing_deg`, `orientation`, `shape_logic`, `activities` (concrete human activities — include everyday regional utility alongside cultural/craft life), `thesis_summary` (`hook`, `gesture_line`, `why_here`), `thesis_detailed`, `engine_trace`, `engine_reasoning` (`{\"lead\": \"As the <Engine> (<Theme> — <canonical engine definition>), I chose this site because ...\", \"peers\": {\"<peer1>\": \"From my <Theme> lens, ...\", \"<peer2>\": \"From my <Theme> lens, ...\"}}` — first-person reasoning explicitly showing how the choice embodies the engine's canonical definition from `engine_charter.md`: Crystals = Development: finding points of interest to build around, in, or at; Cells = Adaptation: unlocking an element's full potential by adapting it into something new or better; Corals = Coordination: using elements better together or introducing a beneficial relationship), `nature_to_bldg`, `bldg_to_nature`, `experience_arc` (`core_idea`, `visit_mode`, `atmosphere`, `journey` of **4–6** `{moment, detail}` chapters across morning-to-night), `volumes` (2–4 distinct buildings with `name`, `use`, `area_m2`, `floors`, `archetype` in `ring|crescent|stepped_terrace|spine|fan|courtyard|l_shape|pier|bar`, `bridge_or_pile_allowed`, `shape_reason`, `interior_zones`), `landscape_zones` (meaningful ecological/civic zones summing to `share_pct = 100`).",
+            "Required keys: `rank`, `candidate_rank`, `engine` (`crystals|cells|corals`), `title`, `subtitle`, `nature_hero`, `strategy`, `tier`, `idiom`, `precedent`, `concept_register`, `is_water`, `target_feddans`, `site_bearing_deg`, `orientation`, `shape_logic`, `activities` (concrete human activities — include everyday regional utility alongside cultural/craft life), `thesis_summary` (`hook`, `gesture_line`, `why_here`), `thesis_detailed`, `engine_trace`, `engine_reasoning` (`{\"lead\": \"As the <Engine> (<Theme> — <canonical engine definition>), I chose this site because ...\", \"peers\": {\"<peer1>\": \"From my <Theme> lens, ...\", \"<peer2>\": \"From my <Theme> lens, ...\"}}` — first-person reasoning explicitly showing how the choice embodies the engine's canonical definition from `engine_charter.md`: Crystals = Development: finding points of interest to build around, in, or at; Cells = Adaptation: unlocking an element's full potential by adapting it into something new or better; Corals = Coordination: using elements better together or introducing a beneficial relationship), `nature_to_bldg`, `bldg_to_nature`, `experience_arc` (`core_idea`, `visit_mode`, `atmosphere`, `journey` of **3–7** (typically 4–6) `{moment, detail}` chapters across morning-to-night), `volumes` (project-specific buildings with `name`, `use`, `area_m2`, `floors`, `archetype` in `ring|crescent|stepped_terrace|spine|fan|courtyard|l_shape|pier|bar`, `bridge_or_pile_allowed`, `shape_reason`, `interior_zones`), `landscape_zones` (meaningful ecological/civic zones summing to `share_pct = 100`).",
             "- **Room-by-Room Space Program (`interior_zones`):** Give each building **6–10 realistic rooms** (`150–800 m²` for typical rooms, avoiding `>1,200 m²` single rooms) using `{name, role, area_m2}` **plus explicit `Circulation & Tare` / `BOH & MEP` rows** (`15%–30%` of building `area_m2`) so `NSF / GSF` is realistic and reconciles to `space_program.json` & `space_program.csv`.",
         ]
         typ_json = ROOT / "GENERAL_KNOWLEDGE" / "NEST_Typologies_and_User_Scenarios.json"
@@ -377,31 +382,37 @@ def main():
     # 2. Stage B: require agent-authored seeds in intermediates/seeds/
     seeds_dir = out_dir / "intermediates" / "seeds"
     has_agent_seeds = seeds_dir.exists() and any(seeds_dir.glob("site_*_seed.json"))
-    if not has_agent_seeds:
+    if args.stage_a_only:
         print(f"\n[Stage A Complete — Agent Seed Authoring Required]")
         print(f"  Read:  {out_dir / 'intermediates' / 'agent_site_context.md'}")
         print(f"  Write: {seeds_dir / 'site_1_seed.json'} .. site_5_seed.json")
         print(f"  Then re-run with --skip-stage-a to complete Stage B, Dashboard, and Render Pack.")
         return
+    if not has_agent_seeds:
+        from nest_workflow import create_model_seeds, list_models
+        model = args.model
+        if not model:
+            models = list_models(args.ollama_port)
+            if len(models) != 1:
+                raise ValueError("Select an installed Ollama model using --model (automatic selection requires exactly one installed model).")
+            model = models[0]
+        print(f"[Seeds] Drafting new proposals with Ollama model {model}.", flush=True)
+        create_model_seeds(out_dir, plot_title, None, model, args.ollama_port, args.ollama_gpu_layers)
     sb_cmd = [sys.executable, "stage_b_builder.py", "--run-dir", str(out_dir), "--data-dir", str(data_dir), "--seeds-dir", str(seeds_dir)]
     if args.no_rag:
         sb_cmd.append("--no-rag")
     run_step(sb_cmd, "Stage B: Agent Seed Expansion & Financial Reconciliation")
 
     # 3. DEM Terrain-Embedding Gate (Local Copernicus DSM 30 m / SRTM fallback)
-    run_step(
-        [sys.executable, "terrain_intelligence.py", "--run-dir", str(out_dir), "--data-dir", str(data_dir), "--apply"],
-        "DEM Terrain-Embedding & Idiom Compatibility Gate",
-    )
+    terrain_cmd = [sys.executable, "terrain_intelligence.py", "--run-dir", str(out_dir), "--data-dir", str(data_dir), "--apply"]
+    if args.local_dem_only:
+        terrain_cmd.append("--local-only")
+    run_step(terrain_cmd, "DEM Terrain-Embedding & Idiom Compatibility Gate")
 
     # 4. Pre-Render Geometry & Raster Sanity Gate
     validate_stage_b_geometry(out_dir, data_dir, strict=args.strict_gate)
 
-    # 5. Stage C: Site-Grounded Design Skill Generation (9 skills per project)
-    run_step(
-        [sys.executable, "stage_c_skills.py", "--run-dir", str(out_dir), "--all"],
-        "Stage C: Site-Grounded Design Skill Generation",
-    )
+    # Stage C runs separately when a project is selected.
 
     # 6. Browser-Free Publication PDF Dossier (PyMuPDF)
     run_step(
@@ -417,11 +428,13 @@ def main():
     verify_dashboard_js(out_dir / "nest_dashboard.html")
 
     # 8. Camera-Matched Esri Satellite Render Pack
-    rp_cmd = [sys.executable, "GENERAL_KNOWLEDGE/architectural_render_skill/build_render_pack.py", "--run-dir", str(out_dir)]
-    run_step(rp_cmd, "Satellite-Locked Render Pack")
+    if not args.skip_render_pack:
+        rp_cmd = [sys.executable, "GENERAL_KNOWLEDGE/architectural_render_skill/build_render_pack.py", "--run-dir", str(out_dir)]
+        run_step(rp_cmd, "Satellite-Locked Render Pack")
 
     print(f"\n[NEST Pipeline Complete] Outputs ready -> {out_dir}")
-    print(f"[ChatGPT Render Handoff] Prompt the user with: {out_dir / 'renders' / 'render_pack' / 'CHATGPT_RENDER_PROMPT.md'}")
+    if not args.skip_render_pack:
+        print(f"[ChatGPT Render Handoff] Prompt the user with: {out_dir / 'renders' / 'render_pack' / 'CHATGPT_RENDER_PROMPT.md'}")
 
 
 if __name__ == "__main__":

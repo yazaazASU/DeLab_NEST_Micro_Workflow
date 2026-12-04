@@ -2,7 +2,7 @@
 """
 NEST Stage C: On-Demand Project Design Skill Generator (`stage_c_skills.py`)
 ============================================================================
-Generates 9 site-grounded Stage C design skills (3 Crystals + 3 Corals + 3 Cells)
+Generates 6–9 site-grounded Stage C design skills (9 by default)
 for any selected project(s) in `<run_dir>/stage_b_projects.json`:
   - Writes `<run_dir>/skills/project_<rank>_<slug>/*.json` + `SKILL_INDEX.md`
   - Injects `generated_skills` into `stage_b_projects.json`
@@ -65,7 +65,9 @@ def _pick_distinct_pointers(ptrs: list) -> tuple[dict, dict]:
     return p0, p1
 
 
-def generate_skills_for_project(project: dict) -> list[dict]:
+def generate_skills_for_project(project: dict, count: int = 9) -> list[dict]:
+    if count not in range(6, 10):
+        raise ValueError("Skill count must be between 6 and 9.")
     rank = int(project.get("rank", 1))
     title = project.get("title", f"Project #{rank}")
     idiom = project.get("idiom", "landform")
@@ -87,9 +89,11 @@ def generate_skills_for_project(project: dict) -> list[dict]:
     mr = project.get("massing_rationale") or {}
     orient = mr.get("orientation", "Aligned to prevailing breeze and low-glare solar axis.")
 
-    lead_crystals = "Primary Lead" if "crystal" in strat.lower() else "Specialist Contributor"
-    lead_corals = "Primary Lead" if "coral" in strat.lower() or "merge" in strat.lower() else "Specialist Contributor"
-    lead_cells = "Primary Lead" if "cell" in strat.lower() or "merge" in strat.lower() else "Specialist Contributor"
+    lead = str(project.get("engine") or strat).lower()
+    lead = next((name for name in ("crystals", "corals", "cells") if name.rstrip("s") in lead), "crystals")
+    lead_crystals = "Primary Lead" if lead == "crystals" else "Specialist Contributor"
+    lead_corals = "Primary Lead" if lead == "corals" else "Specialist Contributor"
+    lead_cells = "Primary Lead" if lead == "cells" else "Specialist Contributor"
 
     c1 = {
         "skill_id": "crystal_01_poi_viewshed_axis",
@@ -444,21 +448,38 @@ def generate_skills_for_project(project: dict) -> list[dict]:
         },
     }
 
-    return [c1, c2, c3, co1, co2, co3, ce1, ce2, ce3]
+    groups = {"crystals": [c1, c2, c3], "corals": [co1, co2, co3], "cells": [ce1, ce2, ce3]}
+    # Keep the three lead slots and the first supporting slot from each engine.
+    supporting = [name for name in groups if name != lead]
+    chosen = {name: (3 if name == lead else 1) for name in groups}
+    for i in range(count - 5):
+        chosen[supporting[i % 2]] += 1
+    return [skill for name, group in groups.items() for skill in group[:chosen[name]]]
 
 
 def main():
     ap = argparse.ArgumentParser(description="Generate Stage C Design Skills for selected NEST projects")
     ap.add_argument("--run-dir", type=Path, required=True, help="NEST run output directory")
-    ap.add_argument("--sites", type=str, default=None, help="Comma-separated site ranks (e.g. 1,3)")
-    ap.add_argument("--all", action="store_true", help="Generate skills for all projects in stage_b_projects.json")
+    selection = ap.add_mutually_exclusive_group(required=True)
+    selection.add_argument("--sites", type=str, help="Comma-separated site ranks (e.g. 1,3)")
+    selection.add_argument("--all", action="store_true", help="Explicitly generate skills for all projects")
+    ap.add_argument("--count", type=int, choices=range(6, 10), default=9, help="Skills per project (6–9; default 9)")
     args = ap.parse_args()
 
     pjson = args.run_dir / "stage_b_projects.json"
     if not pjson.exists():
         raise FileNotFoundError(f"Missing {pjson}")
     projects = json.loads(pjson.read_text(encoding="utf-8"))
-    site_filter = {int(s.strip()) for s in args.sites.split(",") if s.strip().isdigit()} if args.sites else None
+    if args.sites:
+        parts = args.sites.split(",")
+        if any(not s.strip().isdigit() or int(s.strip()) < 1 for s in parts):
+            ap.error("--sites must contain positive comma-separated project ranks")
+        site_filter = {int(s.strip()) for s in parts}
+        missing = site_filter - {int(p.get("rank", 1)) for p in projects}
+        if missing:
+            ap.error(f"Project ranks not found: {sorted(missing)}")
+    else:
+        site_filter = None
 
     skills_root = args.run_dir / "skills"
     skills_root.mkdir(parents=True, exist_ok=True)
@@ -467,10 +488,16 @@ def main():
         rk = int(p.get("rank", 1))
         if not args.all and site_filter and rk not in site_filter:
             continue
-        skills = generate_skills_for_project(p)
-        p["generated_skills"] = skills
+        skills = generate_skills_for_project(p, args.count)
         pdir = skills_root / f"project_{rk}_{_slug(p.get('title', ''))}"
         pdir.mkdir(parents=True, exist_ok=True)
+        # Remove only previously recorded generated files that are no longer selected.
+        selected_ids = {sk["skill_id"] for sk in skills}
+        for old in p.get("generated_skills") or []:
+            old_id = old.get("skill_id", "")
+            if re.fullmatch(r"[a-z0-9_]+", old_id) and old_id not in selected_ids:
+                (pdir / f"{old_id}.json").unlink(missing_ok=True)
+        p["generated_skills"] = skills
         idx_lines = [f"# Stage C Design Skills — Project #{rk}: {p.get('title')}", "", "| Skill ID | Engine | Role | Action |", "| :--- | :--- | :--- | :--- |"]
         for sk in skills:
             (pdir / f"{sk['skill_id']}.json").write_text(json.dumps(sk, indent=2, ensure_ascii=False), encoding="utf-8")

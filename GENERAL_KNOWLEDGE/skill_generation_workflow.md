@@ -260,4 +260,4 @@ Every project card (`#1`–`#5`) in `nest_dashboard.html` includes a **`⬇ Expo
 2. **`PROJECT_BRIEF.md`:** Clean Markdown project brief with embedded skill index table.
 3. **`project_data.json` & `site_geometry.geojson`:** Complete structured project JSON plus a GIS/CAD-ready GeoJSON FeatureCollection containing the `site_boundary`, `building_footprint` massing polygons, and `gis_feature_pointer` points.
 4. **`render/`:** `site_<rank>.jpg`, `site_<rank>_satellite_lock.png`, and `site_<rank>_prompt.md`.
-5. **`skills/`:** All 6 generated `<skill_id>.json` files + `SKILL_INDEX.md` (or `skill_seeds.json` if Stage C has not yet been run on that project).
+5. **`skills/`:** The 6–9 generated `<skill_id>.json` files + `SKILL_INDEX.md` (or `skill_seeds.json` if Stage C has not yet been run on that project).

@@ -292,8 +292,9 @@ def build_project_from_seed(seed: dict, stage_a: dict, raster_bundle: Any = None
     return {
         "rank": rank,
         "engine": eng_norm,
-        "resources_utilized": seed.get("resources_utilized") or [],
-        "resource_coverage_rationale": seed.get("resource_coverage_rationale") or "",
+        "candidate_rank": cand.get("site_rank"),
+        "site_force_scores": cand.get("force_scores") or {},
+        "site_force_score_engine": cand.get("dominant_engine"),
         "title": seed["title"],
         "subtitle": seed["subtitle"],
         "nature_hero": seed.get("nature_hero") or "Sun, Wind & Coast",
@@ -641,283 +642,13 @@ _FORCE_KEY_MAP = {
 
 
 def synthesize_seeds_from_stage_a(stage_a: dict, data_dir: Path | None = None) -> list[dict]:
-    """Deterministically synthesize diverse, GIS-grounded, use-driven project seeds for ANY plot."""
-    cands = stage_a.get("candidate_pool") or []
-    if not cands:
-        raise ValueError("stage_a_summary.json has an empty candidate_pool")
-
-    seeds: list[dict] = []
-    used_forces: set[str] = set()
-    used_titles: set[str] = set()
-    for idx, cand in enumerate(cands[:5]):
-        rank = int(cand.get("site_rank", idx + 1))
-        lat = float(cand.get("lat") or (cand.get("coordinates") or {}).get("lat") or 30.0)
-        lon = float(cand.get("lon") or (cand.get("coordinates") or {}).get("lon") or 31.0)
-        reg = _detect_egypt_region(lat, lon)
-
-        # Pick highest-scoring unused force from Stage A force_scores so all 5 sites get distinct typologies
-        fscores = cand.get("force_scores") or {}
-        ranked_forces = [
-            (_FORCE_KEY_MAP.get(fk, fk), float(fv))
-            for fk, fv in fscores.items()
-            if _FORCE_KEY_MAP.get(fk, fk) in _FORCE_PROGRAMS
-        ]
-        ranked_forces.sort(key=lambda x: -x[1])
-        dom_force = None
-        for fk, _ in ranked_forces:
-            if fk not in used_forces:
-                dom_force = fk
-                break
-        if dom_force is None:
-            dom_force = ranked_forces[0][0] if ranked_forces else str(cand.get("dominant_force", "People")).strip()
-        if dom_force not in _FORCE_PROGRAMS:
-            dom_force = "People"
-        used_forces.add(dom_force)
-        prog = _FORCE_PROGRAMS[dom_force]
-        terrain = str(cand.get("terrain_class", "Dry Land"))
-        eng = str(cand.get("dominant_engine", "Crystals"))
-        strat = str(cand.get("recommended_strategy", f"Select: {eng}"))
-        area_m2 = float(cand.get("boundary", {}).get("area_m2", 240000.0))
-        feddans = max(50.0, min(70.0, round(area_m2 / FEDDAN_M2, 1)))
-
-        idiom = _PORTFOLIO_IDIOMS[idx % len(_PORTFOLIO_IDIOMS)]
-        register = _PORTFOLIO_REGISTERS[idx % len(_PORTFOLIO_REGISTERS)]
-
-        far_lo, far_hi = prog["far_range"]
-        far = far_lo + (far_hi - far_lo) * ((idx % 3) / 2.0)
-        total_gfa = int(round((feddans * FEDDAN_M2 * far) / 500.0) * 500)
-
-        uses = list(prog["uses"])
-        # Only include water-pier building if site actually touches water/shoreline
-        if dom_force == "Water" and terrain == "Dry Land":
-            uses = [u for u in uses if not u.get("bridge")]
-
-        share_sum = sum(u["share"] for u in uses)
-        volumes: list[dict[str, Any]] = []
-        spaces: list[dict[str, Any]] = []
-        for ui, u in enumerate(uses):
-            vgfa = int(round((total_gfa * (u["share"] / share_sum)) / 100.0) * 100)
-            iz_list = [{"name": zn, "role": zr, "area_m2": max(200, int(vgfa / len(u["zones"])))} for zn, zr in u["zones"]]
-            arch_reason = _ARCHETYPE_REASONS.get(u["archetype"], _ARCHETYPE_REASONS["bar"])
-            volumes.append({
-                "name": u["name"],
-                "use": u["use"],
-                "area_m2": vgfa,
-                "floors": u["floors"],
-                "archetype": u["archetype"],
-                "bridge_or_pile_allowed": bool(u.get("bridge", False)),
-                "shape_reason": f"{arch_reason} Calibrated in {register.lower()} to {reg['name']} solar/wind vectors.",
-                "interior_zones": iz_list,
-            })
-            spaces.append({"name": u["name"], "category": u["zones"][0][1], "area_m2": vgfa})
-
-        # GIS context pointers
-        gis_ev = cand.get("gis_evidence") or {}
-        ptrs = gis_ev.get("map_feature_pointers") or []
-        ptr_text = ", ".join(str(p) for p in ptrs[:3]) if ptrs else f"{terrain} parcel near mapped {eng.lower()} infrastructure"
-        acc = cand.get("accessibility") or {}
-        acc_score = acc.get("score", 75) if isinstance(acc, dict) else acc
-        road_dist_m = float(acc.get("road_dist_m", 60.0)) if isinstance(acc, dict) and acc.get("road_dist_m") is not None else 60.0
-        nat_dist_m = float(cand.get("nat_dist_m", 250.0)) if cand.get("nat_dist_m") is not None else 250.0
-        sec_force = next((fk for fk, _ in ranked_forces if fk != dom_force), dom_force)
-
-        if terrain == "Open Water":
-            water_leverage = "Built directly over open water on piled decks, turning the surrounding sea/lake into passive evaporative cooling, kayak launchways, and tidal reflection courts."
-        elif terrain == "Shoreline Edge" or nat_dist_m <= 100.0:
-            water_leverage = f"Positioned just {nat_dist_m:.0f} m from the water edge, channeling cool marine/canal breezes straight into its shaded courts and framing waterfront dining."
-        elif nat_dist_m <= 300.0:
-            water_leverage = f"Sitting {nat_dist_m:.0f} m from nearby water corridors, using that natural moisture gradient to pre-cool incoming air before it crosses the central plaza."
-        else:
-            water_leverage = f"Set {nat_dist_m:.0f} m inland across open dry terrain, turning unobstructed solar exposure and wide desert horizons into a quiet thermal-mass oasis."
-
-        if road_dist_m <= 60.0:
-            road_leverage = f"Fronting a mapped road just {road_dist_m:.0f} m away, it pulls travelers directly into its shaded market arcade."
-        else:
-            road_leverage = f"Set {road_dist_m:.0f} m back from the road behind a planted buffer, trading traffic noise for calm courtyard acoustics."
-
-        site_advantage = f"{water_leverage} {road_leverage} Secondary {sec_force.lower()} potential reinforces the primary {dom_force.lower()} program."
-
-        title_bank = _CRITIC_TITLES.get(dom_force, _CRITIC_TITLES["People"])
-        pick_i = (abs(int(round(lat * 1000))) + abs(int(round(lon * 1000))) + idx) % len(title_bank)
-        base_title, critic_sub = title_bank[pick_i]
-        for off in range(len(title_bank)):
-            cand_t, cand_s = title_bank[(pick_i + off) % len(title_bank)]
-            stripped_t = cand_t[4:] if cand_t.startswith("The ") else cand_t
-            if terrain == "Open Water" and not any(w in cand_t.lower() for w in ("tidal", "salt", "reef", "sabkha", "water")):
-                test_t = f"Amphibious {stripped_t}"
-            elif terrain == "Shoreline Edge" and not any(w in cand_t.lower() for w in ("tidal", "salt", "shore", "coastal", "sabkha")):
-                test_t = f"{reg['epithet']} {stripped_t}"
-            else:
-                test_t = cand_t
-            if test_t not in used_titles:
-                title, critic_sub = test_t, cand_s
-                break
-        else:
-            stripped_b = base_title[4:] if base_title.startswith("The ") else base_title
-            title = f"{reg['epithet']} {stripped_b}"
-        used_titles.add(title)
-
-        bearing = (15.0 + idx * 28.0) % 180.0
-        is_water = terrain == "Open Water"
-        eng_scores = cand.get("engine_scores") or {}
-        top_eng_score = max((float(v) for v in eng_scores.values()), default=float(cand.get("merit_score", 85.0)))
-        tectonic_move = _IDIOM_TECTONICS.get(idiom, _IDIOM_TECTONICS["courtyard"])
-        precedent = _CRITIC_PRECEDENTS.get(register, f"{reg['name']} vernacular + {register}")
-
-        l_zones = [
-            {
-                "name": "Ecological Edge & Buffer",
-                "family": "Ecological Preserve",
-                "intervention": "Preserve",
-                "share_pct": 24 if dom_force != "Nature" else 34,
-                "why_here": f"Protects sensitive {terrain.lower()} edges and existing natural drainage.",
-                "outdoor_activities": "Elevated boardwalks, birdwatching, and passive shade",
-            },
-            {
-                "name": "Native Biome Restoration",
-                "family": "Ecological Restoration",
-                "intervention": "Restore",
-                "share_pct": 26,
-                "why_here": f"Re-establishes native flora suited to {reg['name']}.",
-                "outdoor_activities": "Botanical trails and shaded desert/riparian groves",
-            },
-            {
-                "name": "Microclimate & Water Spine",
-                "family": "Climate & Water",
-                "intervention": "Enhance",
-                "share_pct": 22,
-                "why_here": f"Connects buildings along {reg['passive_air']}.",
-                "outdoor_activities": "Shaded promenades, bioswales, and solar canopies",
-            },
-            {
-                "name": "Civic Arrival & Program Courts",
-                "family": "Civic Activation",
-                "intervention": "Activate",
-                "share_pct": 28 if dom_force != "Nature" else 18,
-                "why_here": f"Anchors the {len(volumes)} use-driven buildings with direct road access (access score {acc_score}/100).",
-                "outdoor_activities": "Outdoor markets, transit drop-off, and evening community courts",
-            },
-        ]
-
-        n2b_by_force = {
-            "Water": f"Captures {reg['climate']} through {tectonic_move}, turning ambient humidity and coastal airflow into passive evaporative cooling.",
-            "Food": f"Shapes {tectonic_move} around {reg['passive_air']}, sheltering biosaline crops and cold-chain halls from harsh afternoon heat.",
-            "Sun": f"Uses {register.lower()} thermal mass and {tectonic_move} to convert intense {reg['name']} solar gain into shaded, daylit work bays.",
-            "Air": f"Pairs {reg['passive_air']} with {tectonic_move}, accelerating natural cross-ventilation through craft kilns and studios.",
-            "People": f"Organizes {tectonic_move} along {reg['passive_air']}, creating a cool civic street microclimate without mechanical overload.",
-            "Nature": f"Minimizes ground disturbance via {tectonic_move}, letting {reg['climate']} flow uninterrupted across restored habitats.",
-        }
-        b2n_by_force = {
-            "Water": f"Returns purified greywater via {reg['water_mech']}, feeding downstream reed-bed habitats built from {reg['materials']}.",
-            "Food": f"Closes nutrient and water loops through {reg['water_mech']}, pairing {reg['materials']} with productive native agro-forestry.",
-            "Sun": f"Exports surplus microgrid power to power {reg['water_mech']}, framed in low-carbon {reg['materials']}.",
-            "Air": f"Channels roof-harvested condensation and runoff into {reg['water_mech']}, softening the microclimate around {reg['materials']}.",
-            "People": f"Transforms civic plazas into permeable sponges via {reg['water_mech']}, grounded in tactile {reg['materials']}.",
-            "Nature": f"Buffers adjacent wild ecology with {reg['water_mech']}, using reversible {reg['materials']} that weather naturally into the terrain.",
-        }
-
-        thesis_openers = {
-            "courtyard": f"Carved around {tectonic_move}, {title} turns inward to manufacture a cool, glare-free microclimate",
-            "terrace": f"Stepped along the site's subtle contours as {tectonic_move}, {title} anchors public life into the ground",
-            "cantilever": f"Poised lightly above the terrain via {tectonic_move}, {title} preserves natural drainage while casting deep civic shade",
-            "clustered_compound": f"Broken into a porous village-scale grain of {tectonic_move}, {title} replaces monolithic blocks with breezy pedestrian alleys",
-            "bridge": f"Stitched across the site's ecological seams as {tectonic_move}, {title} pairs structural span with continuous open ground",
-        }
-        ep_adj = reg["epithet"] if any(p in reg["epithet"] for p in ("Sinai", "Nile", "Nubian", "Kershef")) else reg["epithet"].lower()
-        arrival_by_idiom = {
-            "courtyard": f"Step off the {terrain.lower()} perimeter (access {acc_score}/100) through a thick {ep_adj} portal into a shadowed arrival cloister.",
-            "terrace": f"Descend gently from the {terrain.lower()} approach (access {acc_score}/100) along stepped {ep_adj} plinths toward cooled public courts.",
-            "cantilever": f"Pass beneath a broad cantilevered {ep_adj} canopy (access {acc_score}/100) where wind-funnels cool the arrival plaza.",
-            "clustered_compound": f"Enter a narrow, self-shading {ep_adj} alley from the {terrain.lower()} road edge (access {acc_score}/100) into the central forum.",
-            "bridge": f"Cross a spanned threshold deck (access {acc_score}/100) framed in {ep_adj} structure, overlooking restored ground below.",
-        }
-        dusk_by_force = {
-            "Water": f"Follow the cooled filtration channels and reed beds linking all {len(volumes)} volumes across {feddans:.1f} feddans as evening mist settles.",
-            "Food": f"Walk out through productive biosaline groves and shaded harvest courts spanning {feddans:.1f} feddans at dusk.",
-            "Sun": f"Move between glowing solar-canopy courts and restored {reg['name']} flora across {feddans:.1f} feddans.",
-            "Air": f"Linger in wind-cooled amphitheater courts and native planting beds connecting all {len(volumes)} craft volumes.",
-            "People": f"Spill out into lantern-lit neighborhood plazas, bioswales, and shaded civic walkways across {feddans:.1f} feddans.",
-            "Nature": f"Trace quiet boardwalks through restored {reg['name']} habitat and star-gazing courts across {feddans:.1f} feddans.",
-        }
-        anchor_use_lc = volumes[0]["use"].lower().replace("r&d", "R&D").replace("k-12", "K-12")
-        daily_life = prog.get("daily_life", "work, gather, and explore shaded public courts")
-        acts = prog.get("activities", [])
-        act1 = acts[0] if len(acts) > 0 else "Arrival court"
-        act2 = acts[1] if len(acts) > 1 else volumes[0]["name"]
-        act3 = acts[2] if len(acts) > 2 else "Evening gathering"
-        act1_lc = act1.lower().replace("fablab", "FabLab")
-        act2_lc = act2.lower().replace("fablab", "FabLab")
-        act3_lc = act3.lower().replace("fablab", "FabLab").removeprefix("evening ")
-
-        journey_moments = [
-            {"moment": f"Arrival & {act1}", "detail": f"{arrival_by_idiom.get(idiom, arrival_by_idiom['courtyard'])} Stop for coffee, transit drop-off, or {act1_lc}."},
-            {"moment": f"{volumes[0]['name']} & {act2}", "detail": f"Step inside the {volumes[0]['area_m2']:,} m² anchor for {anchor_use_lc}—or join {act2_lc} along the public gallery."},
-        ]
-        if len(volumes) >= 2:
-            journey_moments.append({"moment": f"{volumes[1]['name']}", "detail": f"Cross into the {volumes[1]['area_m2']:,} m² {volumes[1]['name'].lower()} for {volumes[1]['use'].lower()}."})
-        journey_moments.append({"moment": f"Dusk & {act3}", "detail": f"{dusk_by_force.get(dom_force, dusk_by_force['People'])} Stay after sunset for {act3_lc}."})
-        if len(acts) >= 4:
-            journey_moments.append({"moment": f"Night · {acts[3]}", "detail": f"End the night with {acts[3].lower()} under shaded lanterns and cool {reg['name']} breezes."})
-
-        seeds.append({
-            "rank": rank,
-            "candidate_rank": rank,
-            "title": title,
-            "subtitle": critic_sub,
-            "nature_hero": f"{dom_force} · {reg['name']}",
-            "strategy": strat,
-            "tier": prog["tier"],
-            "idiom": idiom,
-            "precedent": precedent,
-            "concept_register": register,
-            "is_water": is_water,
-            "target_feddans": feddans,
-            "site_bearing_deg": bearing,
-            "orientation": f"Primary axes rotated {bearing:.0f}° to align with {reg['passive_air']}.",
-            "shape_logic": f"{len(volumes)} distinct architectural volumes ({total_gfa:,} m² GFA) arranged as {tectonic_move}, leaving >{100 - far*100:.0f}% of the {feddans:.1f}-feddan site as open landscape.",
-            "activities": acts,
-            "thesis_summary": {
-                "hook": f"{critic_sub} — a {feddans:.1f}-feddan {terrain.lower()} place where visitors and locals {daily_life}.",
-                "gesture_line": f"{register} architecture articulated as {tectonic_move}.",
-                "why_here": f"Selected by {eng} ({strat}) at {top_eng_score:.1f}/100 {dom_force} suitability ({ptr_text}); access {acc_score}/100.",
-            },
-            "thesis_detailed": (
-                f"{thesis_openers.get(idiom, thesis_openers['courtyard'])} on a {feddans:.1f}-feddan {terrain.lower()} parcel "
-                f"at ({lat:.4f}, {lon:.4f}) in the {reg['name']} biome ({top_eng_score:.1f}/100 peak {dom_force} suitability). "
-                f"Designed for everyday public life as much as specialist work, it invites people to {daily_life}. "
-                f"{site_advantage} "
-                f"{len(volumes)} calibrated volumes ({total_gfa:,} m², FAR {far*100:.1f}%) in {reg['materials']} "
-                f"house the enclosed program—led by the {volumes[0]['name']}—while leaving >{100 - far*100:.0f}% of the site as shaded courts and restored landscape."
-            ),
-            "engine_trace": f"Dominant Engine: {eng} | Dominant Force: {dom_force} ({top_eng_score:.1f}/100) | Strategy: {strat} | Terrain: {terrain}",
-            "nature_to_bldg": n2b_by_force.get(dom_force, f"Harnesses {reg['climate']} via {reg['passive_air']}."),
-            "bldg_to_nature": b2n_by_force.get(dom_force, f"Integrates {reg['water_mech']} using {reg['materials']}."),
-            "experience_arc": {
-                "core_idea": f"{title}: {critic_sub}",
-                "visit_mode": prog["visit_mode"],
-                "atmosphere": f"{reg['materials']}; {tectonic_move}.",
-                "journey": journey_moments,
-            },
-            "visual_direction": {
-                "architectural_language": f"{register} architecture calibrated to {reg['name']}.",
-                "aerial_composition": f"{len(volumes)} distinct {idiom} buildings set within {feddans:.1f} feddans of restored landscape.",
-                "hero_threshold_scene": f"Eye-level approach to {volumes[0]['name']} framed by {reg['materials']}.",
-                "lighting_mood": "Crisp late-afternoon directional sun casting deep courtyard and louver shadows.",
-                "materials_palette": reg["materials"],
-                "camera_cue": "",
-            },
-            "activities": [u["name"] for u in uses] + ["Native Biome Trails", "Shaded Civic Courts"],
-            "spaces": spaces,
-            "landscape_summary": f"Four non-overlapping landscape zones balancing {terrain.lower()} preservation with {dom_force.lower()}-driven public activation.",
-            "landscape_zones": l_zones,
-            "volumes": volumes,
-            "financials": {
-                "building_capex_usd_per_m2": prog["b_capex"],
-                "landscape_capex_usd_per_m2": 75.0,
-            },
-            "map_pointers": ptrs[:5],
-        })
-    return seeds
+    """Retired: use Ollama or independently authored proposal seeds."""
+    raise RuntimeError(
+        "The rule-based proposal generator is retired: its fixed templates and "
+        "unsupported force mappings can misrepresent site evidence. "
+        "Use Ollama or supply independently authored proposal seeds. "
+        "See archive/RETIRED_PROPOSAL_GENERATOR.md."
+    )
 
 
 def main():
@@ -958,18 +689,6 @@ def main():
 
     seeds.sort(key=lambda s: int(s["rank"]))
     projects = [build_project_from_seed(s, stage_a, raster_bundle=rb) for s in seeds]
-
-    # Enforce >= 1 project per independent engine (Crystals, Cells, Corals)
-    eng_counts = {e: sum(1 for p in projects if p.get("engine") == e) for e in ("Crystals", "Cells", "Corals")}
-    missing_engs = [e for e, cnt in eng_counts.items() if cnt < 1]
-    if missing_engs:
-        raise ValueError(
-            f"Each engine must propose at least 1 project (no combined projects). Missing engines: {missing_engs}. "
-            f"Current counts: {eng_counts}."
-        )
-    for p in projects:
-        if not p.get("resources_utilized"):
-            print(f"[Resource Warn] Site #{p['rank']} ({p['title']}) missing resources_utilized list.")
 
     div_warnings = audit_portfolio_diversity(projects)
     for w in div_warnings:
@@ -1073,15 +792,14 @@ def main():
         "",
         "> **Approach:** Independent Engine Portfolios (Crystals, Cells, Corals — No Combined Projects) + Evidence-First Space & Financial Brief",
         "",
-        "## Engine-by-Engine Resource Coverage",
+        "## Engine-by-Engine Projects",
         "",
-        "| Engine | Projects Proposed | Resources Utilized |",
-        "| :--- | :---: | :--- |",
+        "| Engine | Projects Proposed |",
+        "| :--- | :---: |",
     ]
     for eng_nm in ("Crystals", "Cells", "Corals"):
         ep = [p for p in projects if p.get("engine") == eng_nm]
-        res_u = sorted({r for p in ep for r in (p.get("resources_utilized") or [])})
-        lines.append(f"| **{eng_nm} Engine** | {len(ep)} | {', '.join(res_u) if res_u else 'See site briefs'} |")
+        lines.append(f"| **{eng_nm} Engine** | {len(ep)} |")
     lines += [
         "",
         "## Portfolio Overview",
