@@ -600,6 +600,7 @@ def run_pipeline(data_dir: str, out_dir: str, plot_name: str, gk_dir: str) -> st
             "label": eng_label,
             "posture": posture,
             "force_scores": force_scores,
+            "eligible": eng_mask,
             "best_fit": best_fit,
             "dom_idx": dom_idx,
             "syn2": syn2,
@@ -801,7 +802,7 @@ def run_pipeline(data_dir: str, out_dir: str, plot_name: str, gk_dir: str) -> st
     import base64
     import io
     from PIL import Image
-    from dashboard_3engines_view import build_3engine_dashboard
+    from dashboard_3engines_view import LAYER_RAMPS, build_3engine_dashboard
 
     typ_colors_rgb = [
         (14, 165, 233),
@@ -812,18 +813,16 @@ def run_pipeline(data_dir: str, out_dir: str, plot_name: str, gk_dir: str) -> st
         (59, 130, 246),
     ]
 
-    def _arr_to_b64_png(vals_1d: np.ndarray, rgb: Tuple[int, int, int]) -> str:
+    def _arr_to_b64_png(vals_1d: np.ndarray, layer_name: str, eligible: np.ndarray) -> str:
+        colors = LAYER_RAMPS[layer_name][1].split()
+        ramp = np.array([list(bytes.fromhex(color[1:])) for color in colors])
+        stops = np.linspace(0.0, 100.0, len(colors))
         rgba = np.zeros((len(ys), len(xs), 4), dtype=np.uint8)
-        grid_v = np.zeros((len(ys), len(xs)), dtype=np.float64)
-        grid_v.ravel()[active_idx] = vals_1d
-        grid_v = np.flipud(grid_v)
-        norm = np.clip(grid_v / 100.0, 0.0, 1.0)
-        rgba[..., 0] = rgb[0]
-        rgba[..., 1] = rgb[1]
-        rgba[..., 2] = rgb[2]
-        rgba[..., 3] = np.where(grid_v > 1.0, (40 + norm * 175).astype(np.uint8), 0)
+        for channel, values in enumerate(ramp.T):
+            rgba[..., channel].flat[active_idx] = np.rint(np.interp(vals_1d, stops, values)).astype(np.uint8)
+        rgba[..., 3].flat[active_idx] = np.where(eligible, 255, 0)
         buf = io.BytesIO()
-        Image.fromarray(rgba, "RGBA").save(buf, format="PNG")
+        Image.fromarray(np.flipud(rgba), "RGBA").save(buf, format="PNG")
         return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
     def _bestfit_to_b64_png(dom_1d: np.ndarray, bf_1d: np.ndarray) -> str:
@@ -848,11 +847,11 @@ def run_pipeline(data_dir: str, out_dir: str, plot_name: str, gk_dir: str) -> st
     engines_view_data = []
     for eng_key, eng_label, _, _, _ in ENGINE_SPECS:
         res = engine_results[eng_key]
-        overlays = {fn: _arr_to_b64_png(res["force_scores"][fn], typ_colors_rgb[fi]) for fi, fn in enumerate(FORCE_NAMES)}
-        overlays["Mixed-Use (2+)"] = _arr_to_b64_png(res["syn2"], (255, 97, 76))
-        overlays["Mixed-Use (3+)"] = _arr_to_b64_png(res["syn3"], (163, 71, 58))
+        overlays = {fn: _arr_to_b64_png(res["force_scores"][fn], fn, res["eligible"]) for fn in FORCE_NAMES}
+        overlays["Mixed-Use (2+)"] = _arr_to_b64_png(res["syn2"], "Mixed-Use (2+)", res["eligible"])
+        overlays["Mixed-Use (3+)"] = _arr_to_b64_png(res["syn3"], "Mixed-Use (3+)", res["eligible"])
         overlays["Best-Fit Typology"] = _bestfit_to_b64_png(res["dom_idx"], res["best_fit"])
-        overlays["Hidden Potential"] = _arr_to_b64_png(res["hidden"], (217, 119, 6))
+        overlays["Hidden Potential"] = _arr_to_b64_png(res["hidden"], "Hidden Potential", res["eligible"])
 
         lookup: List[Any] = [None] * (len(xs) * len(ys))
         for local_i, flat_i in enumerate(active_idx):
@@ -900,16 +899,20 @@ def run_pipeline(data_dir: str, out_dir: str, plot_name: str, gk_dir: str) -> st
     demand_per_res = {fn: 1.5 for fn in FORCE_NAMES}
     space_templates = {fn: [["Primary Commons", 40], ["Research & Labs", 35], ["Support & Tare", 25]] for fn in FORCE_NAMES}
 
+    results = list(engine_results.values())
+    combined_eligible = np.logical_or.reduce([result["eligible"] for result in results])
     combined_overlays = {
-        fn: _arr_to_b64_png(np.maximum.reduce([engine_results[ek]["force_scores"][fn] for ek, _, _, _, _ in ENGINE_SPECS]), typ_colors_rgb[fi])
-        for fi, fn in enumerate(FORCE_NAMES)
+        fn: _arr_to_b64_png(np.maximum.reduce([result["force_scores"][fn] for result in results]), fn, combined_eligible)
+        for fn in FORCE_NAMES
     }
-    combined_overlays["Mixed-Use (2+)"] = _arr_to_b64_png(np.maximum.reduce([engine_results[ek]["syn2"] for ek, _, _, _, _ in ENGINE_SPECS]), (255, 97, 76))
-    combined_overlays["Mixed-Use (3+)"] = _arr_to_b64_png(np.maximum.reduce([engine_results[ek]["syn3"] for ek, _, _, _, _ in ENGINE_SPECS]), (163, 71, 58))
-    comb_bf = np.maximum.reduce([engine_results[ek]["best_fit"] for ek, _, _, _, _ in ENGINE_SPECS])
-    comb_hid = np.maximum.reduce([engine_results[ek]["hidden"] for ek, _, _, _, _ in ENGINE_SPECS])
-    combined_overlays["Best-Fit Typology"] = _bestfit_to_b64_png(engine_results["crystals"]["dom_idx"], comb_bf)
-    combined_overlays["Hidden Potential"] = _arr_to_b64_png(comb_hid, (217, 119, 6))
+    for layer, score in (("Mixed-Use (2+)", "syn2"), ("Mixed-Use (3+)", "syn3"), ("Hidden Potential", "hidden")):
+        combined_overlays[layer] = _arr_to_b64_png(np.maximum.reduce([result[score] for result in results]), layer, combined_eligible)
+    best_fit_by_engine = np.stack([result["best_fit"] for result in results])
+    dominant_by_engine = np.stack([result["dom_idx"] for result in results])
+    winner = np.argmax(best_fit_by_engine, axis=0)
+    combined_overlays["Best-Fit Typology"] = _bestfit_to_b64_png(
+        dominant_by_engine[winner, np.arange(n_act)], best_fit_by_engine.max(axis=0)
+    )
 
     dash_html = build_3engine_dashboard(
         bounds=summary["bounds_ll"],
