@@ -3,6 +3,7 @@ import argparse
 from http.client import HTTPConnection, HTTPException
 import itertools
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -103,9 +104,22 @@ def model_design(candidate, title, brief, option, model, port, options):
         ("site_rank", "dominant_engine", "terrain_class", "force_scores", "accessibility", "nat_dist_m")
     }
     evidence["mapped_features"] = candidate.get("gis_evidence", {}).get("map_feature_pointers", [])
+    evidence["candidate_area_m2"] = (candidate.get("boundary") or {}).get("area_m2")
+    engine_principles = {
+        "crystals": "Develop around, in, or at site-specific points of interest.",
+        "cells": "Adapt a specific site or contextual element to unlock its potential.",
+        "corals": "Connect site elements through a beneficial relationship.",
+    }
+    lead_engine = str(candidate.get("dominant_engine") or "").lower()
     prompt = {
         "plot": title, "candidate": evidence,
         "massing_idiom": option[0], "material_register_for_study": option[1],
+        "nest_guidance": {
+            "engine": engine_principles.get(lead_engine, "Explain the selected engine's site-specific role."),
+            "experience": "Create a distinctive project-specific experience in which nature is central, and show everyday human activities.",
+            "landscape": "Consider what should be protected, restored, or used, and how the proposal affects the site.",
+            "evidence": "Force scores are spatial signals, not proof of demand, ecological performance, or resource use. Distinguish observations from unverified design assumptions.",
+        },
     }
     if brief and brief.strip():
         prompt["design_brief"] = brief
@@ -114,6 +128,8 @@ def model_design(candidate, title, brief, option, model, port, options):
             "Propose one original, buildability-unverified design for the supplied NEST candidate. "
             "Use the requested massing idiom as a conceptual direction. Cite only supplied GIS facts "
             "in why_here. Treat building materials as tests, not verified sources. "
+            "Do not invent numerical environmental limits, measured performance, legal setbacks, or site facts. "
+            "Identify missing evidence and describe design targets as unverified proposals. "
             "Describe ordinary resident use, a monitoring activity, an ecological limit, and a revenue "
             "hypothesis rather than a forecast. Choose the number of buildings and rooms according to the "
             "site, program and concept, without a prescribed count. For each building provide its name, use, "
@@ -181,6 +197,10 @@ def model_design(candidate, title, brief, option, model, port, options):
 
 def make_seed(rank, candidate, design, option):
     engine = candidate["dominant_engine"].lower()
+    area_m2 = (candidate.get("boundary") or {}).get("area_m2")
+    if not isinstance(area_m2, (int, float)) or isinstance(area_m2, bool) or not math.isfinite(area_m2) or area_m2 <= 0:
+        raise ValueError(f"Candidate {candidate.get('site_rank')} is missing a valid boundary area.")
+    target_feddans = max(50.0, min(70.0, area_m2 / 4200.83))
     volumes = []
     for building in design["buildings"]:
         rooms = building["rooms"]
@@ -200,7 +220,7 @@ def make_seed(rank, candidate, design, option):
         "rank": rank, "candidate_rank": candidate["site_rank"], "engine": engine,
         "title": design["title"], "subtitle": design["subtitle"], "nature_hero": design["nature_hero"],
         "idiom": option[0], "concept_register": option[1], "primary_material": design["materials"],
-        "program_anchor": design["program"], "target_feddans": 58, "site_bearing_deg": 0,
+        "program_anchor": design["program"], "target_feddans": target_feddans, "site_bearing_deg": 0,
         "strategy": "Select", "is_water": False, "tier": "Concept stage",
         "precedent": "Confirm a regional construction precedent with local practitioners during verification.",
         "thesis_summary": {"hook": design["daily_use"], "why_here": design["why_here"],

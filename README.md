@@ -1,5 +1,7 @@
 # NEST + 3 Engines
 
+For the current implementation, recent context tests and known limitations, see [NEST current status and open issues](NEST_CURRENT_STATUS.md).
+
 **NEST** is an autonomous, Experience-First spatial evaluation and architectural synthesis system for Egyptian 5×5 km GIS plots. It coordinates **3 spatial lenses**—**Crystals** (Development), **Cells** (Adaptation), and **Corals** (Coordination)—across 6 Nature-First Spatial Forces to synthesize distributed, nature-celebrating project constellations (`50–70 feddans`).
 
 ---
