@@ -380,6 +380,86 @@ def build_project_from_seed(seed: dict, stage_a: dict, raster_bundle: Any = None
     }
 
 
+_BANNED_BOILERPLATE_ROOMS = {
+    "arrival threshold commons",
+    "core nature encounter hall",
+    "applied labs studios",
+    "primary public hall commons",
+    "cultural archive forum",
+}
+
+
+def _norm_prog_name(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", str(name or "").lower()).strip()
+
+
+def validate_space_program_uniqueness(projects: list[dict], max_room_jaccard: float = 0.20) -> list[str]:
+    """Hard-fail gate ensuring no two projects in a run repeat space programs, buildings, or boilerplate rooms."""
+    errors: list[str] = []
+    proj_records: list[dict[str, Any]] = []
+    seen_buildings: dict[str, str] = {}
+
+    for p in projects:
+        rk = p.get("rank", "?")
+        title = str(p.get("title") or f"Site #{rk}")
+        label = f"Site #{rk} ({title})"
+        vols = (p.get("massing_rationale") or {}).get("volumes") or []
+        bldg_norms: set[str] = set()
+        room_norms: set[str] = set()
+        space_norms: set[str] = set()
+
+        for sp in p.get("spaces") or []:
+            sn = _norm_prog_name(sp.get("name", ""))
+            if sn:
+                space_norms.add(sn)
+                if sn in _BANNED_BOILERPLATE_ROOMS:
+                    errors.append(f"{label} uses banned boilerplate space '{sp.get('name')}'")
+
+        for v in vols:
+            vname = str(v.get("name") or "")
+            vn = _norm_prog_name(vname)
+            if vn:
+                bldg_norms.add(vn)
+                if vn in seen_buildings and seen_buildings[vn] != label:
+                    errors.append(f"Duplicate building name '{vname}' shared by {seen_buildings[vn]} and {label}")
+                else:
+                    seen_buildings[vn] = label
+            for z in v.get("interior_zones") or []:
+                role = str(z.get("role") or z.get("category") or "")
+                zname = str(z.get("name") or "")
+                zn = _norm_prog_name(zname)
+                if not zn:
+                    continue
+                if zn in _BANNED_BOILERPLATE_ROOMS:
+                    errors.append(f"{label} '{vname}' uses banned boilerplate room '{zname}'")
+                if not _is_tare_role(role) and not _is_tare_role(zname):
+                    room_norms.add(zn)
+
+        proj_records.append({
+            "label": label,
+            "buildings": bldg_norms,
+            "rooms": room_norms,
+            "spaces": space_norms,
+        })
+
+    for i in range(len(proj_records)):
+        for j in range(i + 1, len(proj_records)):
+            a, b = proj_records[i], proj_records[j]
+            if a["spaces"] and b["spaces"] and a["spaces"] == b["spaces"]:
+                errors.append(f"Identical spaces[] list shared by {a['label']} and {b['label']}")
+            if a["rooms"] and b["rooms"]:
+                inter = a["rooms"] & b["rooms"]
+                union = a["rooms"] | b["rooms"]
+                jaccard = len(inter) / max(1, len(union))
+                if jaccard > max_room_jaccard:
+                    sample = ", ".join(sorted(inter)[:4])
+                    errors.append(
+                        f"Space-program room overlap {jaccard*100:.0f}% (>{max_room_jaccard*100:.0f}% limit) "
+                        f"between {a['label']} and {b['label']} — shared rooms: {sample}"
+                    )
+    return errors
+
+
 def audit_portfolio_diversity(projects: list[dict]) -> list[str]:
     warnings: list[str] = []
     idioms = [p.get("idiom", "").lower() for p in projects]
@@ -641,6 +721,101 @@ _FORCE_KEY_MAP = {
 }
 
 
+_ENGINE_FORCE_VARIANTS: dict[tuple[str, str], list[dict[str, Any]]] = {
+    # --- WATER ---
+    ("Crystals", "Water"): [
+        {"name": "Estuary Marine Museum & Tide Hall", "use": "Coastal specimen galleries, tidal tank hall, and harbor terrace", "archetype": "crescent", "floors": 2, "share": 0.48, "zones": [("Tidal Reef Exhibition Hall", "Culture"), ("Maritime Specimen Gallery", "Culture"), ("Coastal Map & Chart Room", "Education"), ("Harbor View Cafe", "Hospitality"), ("Visitor Orientation Foyer", "Public")]},
+        {"name": "Breakwater Boathouse & Rowing Club", "use": "Wooden skiff bays, sailing lockers, and seafront deck", "archetype": "pier", "floors": 1, "share": 0.28, "bridge": True, "zones": [("Skiff & Kayak Launch Bay", "Recreation"), ("Sailors Locker & Gear Loft", "Recreation"), ("Seafront Tea Deck", "Hospitality")]},
+        {"name": "Salt-Air Bathhouse & Plunge Courts", "use": "Seawater thermal pools, stone changing vaults, and sun courtyard", "archetype": "courtyard", "floors": 1, "share": 0.24, "zones": [("Seawater Plunge Court", "Wellness"), ("Heated Stone Bath Vault", "Wellness"), ("Linen & Changing Suites", "Hospitality")]},
+    ],
+    ("Cells", "Water"): [
+        {"name": "Solar Desalination & Brine Works", "use": "Solar still bays, mineral salt recovery floor, and water-testing studio", "archetype": "bar", "floors": 2, "share": 0.54, "zones": [("Solar Still Evaporation Hall", "Production"), ("Brine Mineral Recovery Floor", "Production"), ("Water Quality Testing Bench", "Research"), ("Brackish Filtration Tank Room", "Engineering")]},
+        {"name": "Reed-Bed Cistern & Hydrology House", "use": "Subterranean runoff cisterns, reed filtration beds, and shaded classroom", "archetype": "stepped_terrace", "floors": 1, "share": 0.46, "zones": [("Stepped Cistern Basin", "Infrastructure"), ("Reed-Bed Monitoring Deck", "Research"), ("Watershed Field Classroom", "Education")]},
+    ],
+    ("Corals", "Water"): [
+        {"name": "Fishermen's Wharf & Ice Auction Hall", "use": "Morning catch auction floor, solar ice plant, and net-mending yard", "archetype": "l_shape", "floors": 1, "share": 0.56, "zones": [("Morning Catch Auction Floor", "Commerce"), ("Solar Flake-Ice Plant", "Logistics"), ("Net-Mending & Boat Repair Yard", "Craft"), ("Cold-Chain Crate Dock", "Logistics")]},
+        {"name": "Canal Ferry Terminal & Waterfront Souq", "use": "Electric water-taxi pier, spice stalls, and shaded commuter benches", "archetype": "bar", "floors": 2, "share": 0.44, "zones": [("Ferry Ticketing & Boarding Hall", "Mobility"), ("Waterfront Spice & Fish Stalls", "Commerce"), ("Shaded Commuter Tea Veranda", "Public")]},
+    ],
+    # --- FOOD ---
+    ("Crystals", "Food"): [
+        {"name": "Heirloom Citrus & Date Conservatory", "use": "Walk-through orchard nave, date-palm genetics room, and botanical terrace", "archetype": "crescent", "floors": 1, "share": 0.52, "zones": [("Citrus & Fig Orchard Nave", "Public"), ("Heirloom Date Seed Vault", "Culture"), ("Botanical Tasting Veranda", "Hospitality")]},
+        {"name": "Wood-Fired Culinary School & Bakery", "use": "Clay-oven baking halls, chef demonstration kitchen, and spice larder", "archetype": "courtyard", "floors": 2, "share": 0.48, "zones": [("Clay-Oven Bread Bakery", "Production"), ("Regional Cooking Teaching Kitchen", "Education"), ("Artisan Olive & Honey Larder", "Commerce"), ("Long-Table Courtyard Dining", "Hospitality")]},
+    ],
+    ("Cells", "Food"): [
+        {"name": "Biosaline Greenhouse & Algae Barn", "use": "Salt-tolerant crop beds, spirulina raceway tanks, and compost yard", "archetype": "bar", "floors": 1, "share": 0.58, "zones": [("Biosaline Crop Propagation Bay", "Production"), ("Algae & Duckweed Raceway Hall", "Production"), ("Soil Salinity & Seed Bench", "Research"), ("Shaded Compost & Mulch Yard", "Logistics")]},
+        {"name": "Solar Grain Mill & Oil Press House", "use": "Stone olive press, solar fruit-drying lofts, and cool-earth root cellars", "archetype": "l_shape", "floors": 2, "share": 0.42, "zones": [("Cold-Press Olive & Sesame Mill", "Production"), ("Solar Date & Fig Drying Loft", "Production"), ("Earth-Cooled Root Cellars", "Logistics")]},
+    ],
+    ("Corals", "Food"): [
+        {"name": "Regional Farmers' Market & Wholesale Arcade", "use": "Vaulted grower stalls, weighbridge court, and street-food lane", "archetype": "spine", "floors": 1, "share": 0.56, "zones": [("Growers Produce Market Hall", "Commerce"), ("Street-Food & Roasting Lane", "Hospitality"), ("Cooperative Weighbridge Court", "Logistics"), ("Crate Wash & Sorting Bay", "Logistics")]},
+        {"name": "Co-Op Cold Storage & Packaging Depot", "use": "Solar-chilled produce rooms, crate workshop, and grower credit office", "archetype": "bar", "floors": 1, "share": 0.44, "zones": [("Solar-Chilled Produce Vaults", "Logistics"), ("Export Grading & Packing Line", "Production"), ("Growers Co-Op Exchange Office", "Enterprise")]},
+    ],
+    # --- SUN ---
+    ("Crystals", "Sun"): [
+        {"name": "Sundial Observatory & Sky Theater", "use": "Solar-arc courtyard, planetarium dome, and night-sky viewing roof", "archetype": "ring", "floors": 2, "share": 0.52, "zones": [("Solar Meridian Courtyard", "Public"), ("Night-Sky Planetarium Chamber", "Culture"), ("Astronomy Instrument Gallery", "Culture"), ("Rooftop Stargazing Deck", "Public")]},
+        {"name": "Desert Film Court & Espresso Cloister", "use": "Open-air screening bowl, roastery bar, and shaded reading lounge", "archetype": "courtyard", "floors": 1, "share": 0.48, "zones": [("Open-Air Cinema Amphitheater", "Culture"), ("Desert Roastery & Espresso Bar", "Hospitality"), ("Shaded Film Archive Lounge", "Culture")]},
+    ],
+    ("Cells", "Sun"): [
+        {"name": "Solar-Kiln Glass & Metal Foundry", "use": "Concentrated-sun glassblowing floor, bronze casting pit, and tool shop", "archetype": "bar", "floors": 2, "share": 0.58, "zones": [("Heliostat Glassblowing Floor", "Craft"), ("Cast-Bronze & Iron Foundry Pit", "Craft"), ("Annealing & Polishing Bench", "Production"), ("Makers Material Yard", "Logistics")]},
+        {"name": "Thermal-Battery Microgrid & PV Workshop", "use": "Sand-battery heat store, solar-panel assembly bay, and technician school", "archetype": "l_shape", "floors": 1, "share": 0.42, "zones": [("Thermal Sand-Battery Vault", "Engineering"), ("PV Panel Assembly & Repair Bay", "Production"), ("Solar Technician Training Room", "Education")]},
+    ],
+    ("Corals", "Sun"): [
+        {"name": "Solar Canopy EV Depot & Shade Bazaar", "use": "Photovoltaic bus/EV charging spine, weekend design stalls, and tea kiosks", "archetype": "spine", "floors": 1, "share": 0.54, "zones": [("Solar EV & Shuttle Charging Spine", "Mobility"), ("Weekend Makers Bazaar Court", "Commerce"), ("Shaded Drivers Tea Kiosks", "Hospitality")]},
+        {"name": "Co-Working Solar Loft & Print Co-Op", "use": "Daylit shared studios, risograph & textile print shop, and meeting rooms", "archetype": "courtyard", "floors": 2, "share": 0.46, "zones": [("Daylit Shared Maker Desks", "Enterprise"), ("Print & Textile Bindery Co-Op", "Craft"), ("Community Meeting Veranda", "Public")]},
+    ],
+    # --- AIR ---
+    ("Crystals", "Air"): [
+        {"name": "Acoustic Stone Music Hall & Courtyard", "use": "Wind-cooled recital chamber, outdoor performance bowl, and instrument museum", "archetype": "stepped_terrace", "floors": 2, "share": 0.54, "zones": [("Recital & Oud Chamber Hall", "Culture"), ("Acoustic Stone Performance Bowl", "Public"), ("Folk Instrument Collection", "Culture"), ("Twilight Foyer & Tea Bar", "Hospitality")]},
+        {"name": "Visiting Artists' Wind-Tower Lofts", "use": "Residency studio suites, rooftop sketching terraces, and shared kiln yard", "archetype": "bar", "floors": 3, "share": 0.46, "zones": [("Resident Artist Studio Lofts", "Hospitality"), ("Shared Rooftop Sketch Terrace", "Commons"), ("Visiting Fellows Reading Room", "Culture")]},
+    ],
+    ("Cells", "Air"): [
+        {"name": "Malqaf Pottery Kilns & Textile Looms", "use": "Wind-chimney ceramic studios, natural-dye vats, and jacquard weaving floor", "archetype": "l_shape", "floors": 2, "share": 0.56, "zones": [("Wind-Cooled Clay Wheel Hall", "Craft"), ("Natural-Dye & Wool Washing Court", "Craft"), ("Hand-Loom Weaving Floor", "Production"), ("Glaze & Firing Kiln Yard", "Production")]},
+        {"name": "Earth-Block & Lime-Plaster Carpentry Yard", "use": "Compressed-earth press shed, timber joinery benches, and sample library", "archetype": "bar", "floors": 1, "share": 0.44, "zones": [("Compressed Earth-Block Press Bay", "Production"), ("Timber & Mashrabiya Joinery Shop", "Craft"), ("Regional Stone & Plaster Library", "Education")]},
+    ],
+    ("Corals", "Air"): [
+        {"name": "Breezeway Craft Souq & Apprenticeship Arcade", "use": "Cross-ventilated artisan storefronts, repair stalls, and guild hall", "archetype": "spine", "floors": 2, "share": 0.58, "zones": [("Artisan Storefront Breezeway", "Commerce"), ("Leather, Brass & Wood Repair Stalls", "Craft"), ("Regional Craft Guild Hall", "Public")]},
+        {"name": "Wind-Catcher Hostel & Makers' Commons", "use": "Budget youth hostel dorms, shared bike workshop, and breezy roof kitchen", "archetype": "courtyard", "floors": 3, "share": 0.42, "zones": [("Youth & Backpacker Dorm Suites", "Hospitality"), ("Shared Bike & Gear Repair Court", "Mobility"), ("Breezy Rooftop Communal Kitchen", "Commons")]},
+    ],
+    # --- PEOPLE ---
+    ("Crystals", "People"): [
+        {"name": "Public Design Library & Storytelling Hall", "use": "Daylit reading rooms, children's story amphitheater, and bookshop cafe", "archetype": "courtyard", "floors": 3, "share": 0.52, "zones": [("Main Daylit Reading Hall", "Education"), ("Childrens Storytelling Bowl", "Culture"), ("Neighborhood Bookshop & Cafe", "Commerce"), ("Quiet Study Cloister", "Education")]},
+        {"name": "Civic Garden Theater & Community Plaza", "use": "Multi-purpose town hall, youth sports court, and evening tea colonnade", "archetype": "fan", "floors": 2, "share": 0.48, "zones": [("Town Hall & Civic Stage", "Public"), ("Shaded Youth Sports Court", "Recreation"), ("Evening Tea & Chess Colonnade", "Public")]},
+    ],
+    ("Cells", "People"): [
+        {"name": "Vocational Trade School & Repair Workshop", "use": "Electrical/plumbing bays, appliance repair co-op, and drafting classrooms", "archetype": "bar", "floors": 2, "share": 0.56, "zones": [("Solar & Electrical Trade Bay", "Education"), ("Community Tool & Repair Workshop", "Craft"), ("Drafting & Digital Fabrication Lab", "Education"), ("Apprentice Locker & Break Court", "Commons")]},
+        {"name": "Garden Family Clinic & Herbal Apothecary", "use": "Primary care suites, physiotherapy courtyard, and medicinal herb dispensary", "archetype": "l_shape", "floors": 2, "share": 0.44, "zones": [("Primary Care Consultation Suites", "Health"), ("Shaded Physiotherapy Courtyard", "Wellness"), ("Medicinal Herb Dispensary", "Health")]},
+    ],
+    ("Corals", "People"): [
+        {"name": "Intermodal Transit Arcade & Night Market", "use": "Regional bus/microbus bays, bike docks, bakeries, and evening stalls", "archetype": "spine", "floors": 2, "share": 0.48, "zones": [("Bus & Microbus Boarding Arcade", "Mobility"), ("Commuter Bakery & Newsstand Row", "Commerce"), ("Night Market Lantern Plaza", "Commerce")]},
+        {"name": "Courtyard Neighborhood Apartments & Creche", "use": "Cross-ventilated family flats, ground-floor daycare, and shaded play court", "archetype": "courtyard", "floors": 4, "share": 0.52, "zones": [("Cross-Ventilated Family Flats", "Residential"), ("Ground-Floor Neighborhood Creche", "Education"), ("Shaded Residents Play Court", "Public")]},
+    ],
+    # --- NATURE ---
+    ("Crystals", "Nature"): [
+        {"name": "Desert & Wetland Herbarium & Birding Tower", "use": "Pressed-flora archive, timber birding blinds, and sunrise trailhead", "archetype": "crescent", "floors": 2, "share": 0.48, "zones": [("Pressed-Flora Herbarium Room", "Culture"), ("Elevated Birding Blind Gallery", "Public"), ("Sunrise Trailhead & Map Desk", "Public")]},
+        {"name": "Thermal-Mass Stargazing Eco-Lodges", "use": "Off-grid rammed-earth guest suites with private sunken fire-courts", "archetype": "courtyard", "floors": 1, "share": 0.52, "zones": [("Rammed-Earth Guest Suites", "Hospitality"), ("Sunken Fire-Pit & Tea Court", "Hospitality"), ("Quiet Star-Watching Terrace", "Wellness")]},
+    ],
+    ("Cells", "Nature"): [
+        {"name": "Native Nursery & Seed-Bank Field Station", "use": "Drought-native propagation beds, wildlife vet clinic, and ranger bunkhouse", "archetype": "bar", "floors": 1, "share": 0.56, "zones": [("Native Flora Propagation House", "Production"), ("Wildlife Rescue & Vet Room", "Health"), ("Seed-Bank Cold Storage Room", "Research"), ("Field Rangers Gear & Bunk Room", "Commons")]},
+        {"name": "Reclaimed-Stone Ecology Lab & Field Kitchen", "use": "Soil/water sample benches, visiting researchers dining room, and map loft", "archetype": "l_shape", "floors": 1, "share": 0.44, "zones": [("Soil & Biodiversity Bench Hall", "Research"), ("Field Researchers Mess & Kitchen", "Hospitality"), ("GIS & Drone Mapping Loft", "Research")]},
+    ],
+    ("Corals", "Nature"): [
+        {"name": "Trailhead Cycling Outpost & Foragers' Kitchen", "use": "E-bike rental dock, guided-hike briefing court, and seasonal herb kitchen", "archetype": "l_shape", "floors": 1, "share": 0.54, "zones": [("Trailhead Bike & Hike Outpost", "Recreation"), ("Foragers Seasonal Herb Kitchen", "Hospitality"), ("Local Honey & Spice Pantry", "Commerce")]},
+        {"name": "Eco-Campground Bathhouse & Shade Pergolas", "use": "Low-impact tent decks, solar-heated shower house, and communal hearth", "archetype": "fan", "floors": 1, "share": 0.46, "zones": [("Solar-Heated Camp Bathhouse", "Hospitality"), ("Communal Campfire Hearth Court", "Public"), ("Rangers Check-In & First-Aid Post", "Public")]},
+    ],
+}
+
+
+def _build_rooms_with_tare(base_zones: list[tuple[str, str]], vgfa: int) -> list[dict[str, Any]]:
+    """Expand a building's base rooms into realistic areas plus mandatory Circulation & Tare / BOH & MEP rows."""
+    circ_m2 = max(150, int(round(vgfa * 0.14 / 10.0) * 10))
+    boh_m2 = max(100, int(round(vgfa * 0.08 / 10.0) * 10))
+    net_m2 = max(200, vgfa - circ_m2 - boh_m2)
+    per_room = max(150, int(round((net_m2 / max(1, len(base_zones))) / 10.0) * 10))
+    rooms = [{"name": zn, "role": zr, "area_m2": per_room} for zn, zr in base_zones]
+    rooms.append({"name": "Circulation & Tare", "role": "Circulation & Tare", "area_m2": circ_m2})
+    rooms.append({"name": "BOH & MEP", "role": "BOH & MEP", "area_m2": boh_m2})
+    return rooms
+
+
 def synthesize_seeds_from_stage_a(stage_a: dict, data_dir: Path | None = None) -> list[dict]:
     """Retired: use Ollama or independently authored proposal seeds."""
     raise RuntimeError(
@@ -693,6 +868,12 @@ def main():
     div_warnings = audit_portfolio_diversity(projects)
     for w in div_warnings:
         print(f"[Diversity Warn] {w}")
+
+    # Hard-fail Space-Program Uniqueness Gate (0 duplicate buildings, <=20% non-tare room Jaccard, 0 boilerplate rooms)
+    sp_errors = validate_space_program_uniqueness(projects)
+    if sp_errors:
+        detail = "\n  - ".join(sp_errors)
+        raise ValueError(f"Space-Program Uniqueness Gate FAILED ({len(sp_errors)} violations):\n  - {detail}")
 
     plot_lbl = stage_a.get("plot_label", args.run_dir.name)
     if not args.no_rag:

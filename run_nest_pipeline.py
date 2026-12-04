@@ -153,6 +153,10 @@ def validate_stage_b_geometry(run_dir: Path, data_dir: Path | None, strict: bool
             if ("preserve" in iv or "minimal" in iv) and z.get("buildable") is True:
                 errors.append(f"Site #{rk} ({title}) zone '{z.get('name')}' ({z.get('intervention')}) must be locked 0% buildable")
 
+    # 5. Cross-Project Space-Program Uniqueness Gate (Hard-Fail)
+    from stage_b_builder import validate_space_program_uniqueness
+    errors.extend(validate_space_program_uniqueness(projects))
+
     print(f"[Pre-Render Gate] Checked {len(projects)} projects -> {len(errors)} errors, {len(warnings)} warnings")
     for e in errors:
         print(f"  [ERROR] {e}")
@@ -254,6 +258,7 @@ def main():
             "5. **Realistic GFA Scale:** Target **`8,000–22,000 m²` total built GFA** (`2,500–8,000 m²` per volume) for craft, cultural, or eco-hospitality clusters; reserve `25,000–35,000 m²` only for major civic/mixed-use hubs.",
             "6. **Strict GIS Honesty:** NEVER invent coastal/waterfront proximity (e.g., '48 m from water' or sea views) when `Water / Nature Dist > 300 m`.",
             "7. **Signature Spatial Diagram:** Pair grounded daily human life with **one unmistakable architectural gesture / footprint move** per site (use `ring`, `crescent`, `stepped_terrace`, `spine`, `fan`, `courtyard`, `l_shape`, `pier`, or `bar` in `volumes[].archetype` so the site plan reads as a bold spatial diagram).",
+            "8. **Unique Space-Program & Building Lock (HARD-FAIL GATE):** Every project in the run MUST own a **unique Program Family** (aligned to its engine: `Crystals` = destination/cultural/civic landmark rooms, `Cells` = adaptive/productive/craft-lab rooms, `Corals` = connector/market/shared-civic rooms) with **0 duplicate building names**, **0 identical `spaces[]` lists**, and **<= 20% shared non-tare room names** across any two projects. NEVER use banned boilerplate room names (`Arrival & Threshold Commons`, `Core Nature Encounter Hall`, `Applied Labs & Studios`, `Primary Public Hall & Commons`, `Cultural Archive & Forum`).",
             "",
             "## Compact Seed Schema (`intermediates/seeds/site_<N>_seed.json`)",
             "Required keys: `rank`, `candidate_rank`, `engine` (`crystals|cells|corals`), `title`, `subtitle`, `nature_hero`, `strategy`, `tier`, `idiom`, `precedent`, `concept_register`, `is_water`, `target_feddans`, `site_bearing_deg`, `orientation`, `shape_logic`, `activities` (concrete human activities — include everyday regional utility alongside cultural/craft life), `thesis_summary` (`hook`, `gesture_line`, `why_here`), `thesis_detailed`, `engine_trace`, `engine_reasoning` (`{\"lead\": \"As the <Engine> (<Theme> — <canonical engine definition>), I chose this site because ...\", \"peers\": {\"<peer1>\": \"From my <Theme> lens, ...\", \"<peer2>\": \"From my <Theme> lens, ...\"}}` — first-person reasoning explicitly showing how the choice embodies the engine's canonical definition from `engine_charter.md`: Crystals = Development: finding points of interest to build around, in, or at; Cells = Adaptation: unlocking an element's full potential by adapting it into something new or better; Corals = Coordination: using elements better together or introducing a beneficial relationship), `nature_to_bldg`, `bldg_to_nature`, `experience_arc` (`core_idea`, `visit_mode`, `atmosphere`, `journey` of **3–7** (typically 4–6) `{moment, detail}` chapters across morning-to-night), `volumes` (project-specific buildings with `name`, `use`, `area_m2`, `floors`, `archetype` in `ring|crescent|stepped_terrace|spine|fan|courtyard|l_shape|pier|bar`, `bridge_or_pile_allowed`, `shape_reason`, `interior_zones`), `landscape_zones` (meaningful ecological/civic zones summing to `share_pct = 100`).",

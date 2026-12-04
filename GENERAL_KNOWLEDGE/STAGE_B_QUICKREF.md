@@ -14,6 +14,7 @@
    - Each site gets a unique **`idiom`** (`courtyard`, `terrace`, `cantilever`, `clustered_compound`, `bridge`).
    - Each site gets a unique **`concept_register`** (`Limestone & Wind-Tower`, `Earth & Rammed Mass`, `Timber & Tensile Shade`, `Steel & Solar Canopy`, `Vaulted Brick & Courtyard`).
    - Each site gets a unique **`primary_material`** and **`program_anchor`** (never repeat the same building/program pairing twice, and never use banned RFP clichés like `Hub`, `Precinct`, `Campus`, `Innovation`, `Pavilion`).
+   - **Coordinator Space-Program Family Lock:** Assign every site a distinct, non-overlapping **Program Family** aligned to its engine (`Crystals` = landmark/cultural/destination rooms, `Cells` = adaptive/productive/craft-lab rooms, `Corals` = connector/market/shared-civic rooms) *before* spawning subagents so no two projects ever share building names or >20% non-tare room names.
    - Target realistic GFA: **`8,000–22,000 m²` total** (`2,500–8,000 m²` per volume for craft, cultural, or eco-hospitality clusters; up to `35,000 m²` only for major civic/mixed-use hubs) across `50–70 feddans`.
    - Each building's `interior_zones` (`{name, role, area_m2}`) must list **6–10 realistic rooms** (`150–800 m²` typical) plus explicit **`Circulation & Tare` / `BOH & MEP`** rows (`15%–30%` of volume GFA); `stage_b_builder.py` exports `space_program.json` & `space_program.csv`.
 
@@ -138,6 +139,7 @@
 ---
 
 ## 3. Hard Quality Gates (Zero Compromises)
+- **Space-Program Uniqueness Hard Gate (`stage_b_builder.py` + `run_nest_pipeline.py`):** Pipeline **hard-fails** if any two projects share a building name, share identical `spaces[]` lists, exceed **20% Jaccard overlap** on non-tare room names, or use banned boilerplate rooms (`Arrival & Threshold Commons`, `Core Nature Encounter Hall`, `Applied Labs & Studios`, `Primary Public Hall & Commons`, `Cultural Archive & Forum`).
 - **Vocabulary Gate:** No `sanctuary`, `citadel`, `oasis` (as building noun), `Pleistocene`, `littoral`, `stewardship`, `micro-pile`.
 - **Zero-Overlap 4-Block Contract:** Never repeat verbs, shapes, or cooling claims across `hook`, `why_here`, `gesture_line`, and the `pull-quote`.
 - **No Raw Coordinates in Seeds:** Let `stage_b_builder.py` clip and reconcile all polygons and numbers.

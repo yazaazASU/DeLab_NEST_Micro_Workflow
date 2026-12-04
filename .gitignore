@@ -5,9 +5,12 @@ __pycache__/
 
 # Large GIS inputs, local RAG index/venv & generated run outputs
 GIS_Data/
+NEST MACRO/
+Selected plots GIS Export/
 Outputs/
 outputs*/
 NOV 27 TESTS/
+nov 28 tests/
 NEST-Portable-RAG-v3/
 .venv/
 *.sqlite
