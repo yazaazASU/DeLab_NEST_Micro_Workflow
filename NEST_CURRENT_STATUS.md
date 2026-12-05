@@ -1,0 +1,27 @@
+# NEST current status and open issues
+
+## Current workflow
+
+- Stage A runs Crystals, Cells and Corals spatial analysis and records six force scores per candidate.
+- New local proposal seeds are drafted with Ollama. Its focused prompt includes selected candidate evidence, the lead engine's principle, experience and landscape guidance, and an instruction to distinguish observations from assumptions. It does not send full NEST documents. The default context remains 4,096 tokens.
+- Existing seeds are reused. The proposal-writing path permits a project-specific number of buildings and rooms and 3–7 journey moments.
+- Stage B carries the selected candidate's actual force scores to the dashboard. Scores are spatial signals, not proof of resource use or design performance.
+- Stage C runs on demand for selected projects. The retired template-based generator is documented in `archive/RETIRED_PROPOSAL_GENERATOR.md`.
+- New Ollama seeds derive their site-area target from the candidate area, limited to 50–70 feddans. A target is not proof that a resized boundary respects site constraints.
+
+## Context-window experiment
+
+On one NEST--21-564 candidate, the same local gpt-oss:20b-q4ks model was tested on CPU. The 4K test received a compact site brief and selected NEST principles (907 input tokens) and returned a valid response in about 171 seconds. A 16K test received the full site brief, engine charter and experience-design document (about 10,100 input tokens). Its first response failed validation; a successful retry brought total time to about 926 seconds. Both included unsupported numerical environmental limits. The 16K response was more detailed, but these single runs do not establish that more context improves reliability or that this focused production prompt has been benchmarked.
+
+## Open issues
+
+1. Financial calculations include a minimum displayed IRR and do not establish financial feasibility. The documented feasibility rejection needs an evidence-based implementation.
+2. Site-boundary scaling toward 50–70 feddans does not by itself prove compliance with ownership, roads, ecology, or physical constraints; constrained smaller sites need an explicit policy.
+3. The Ollama path still assigns massing and material directions. Room areas are formula-based starting estimates, not validated designs.
+4. Geometry checks exempt bridges and pile-supported footprints from a Preserve-zone overlap test, while the written workflow says zero encroachment. The intended exception needs a decision.
+5. Some specifications prescribe large projects and may conflict with a site's capacity or a smaller appropriate intervention.
+6. The newer cross-project room-program uniqueness gate can reject separately drafted projects. Its thresholds and interaction with project-specific needs require review.
+7. A static dashboard does not initiate Stage C itself; users run the command for selected projects and rebuild the dashboard.
+8. Journey validation checks structure, not whether labels and descriptions are semantically reversed. Model-generated numbers and claims still need evidence review.
+9. Experience-design documentation contains both a flexible 3–7-moment rule and a mandatory six-beat passage; reconcile those instructions.
+10. Model context, response sizes, GPU fallback, runtime and factual reliability vary with local hardware and selected model. The recent full-document run was slow and needed a retry; use focused evidence and measure token counts before increasing context.
