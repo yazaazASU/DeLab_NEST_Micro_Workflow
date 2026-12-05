@@ -49,7 +49,7 @@ flowchart LR
 
 When financial viability and ecological impact collide, NEST and all agents follow this strict hierarchy:
 
-1. **Priority 1 — Financial Feasibility (Hard Gate):** A project must not be financially unfeasible. Financially unfeasible proposals are **hard-rejected**.
+1. **Priority 1 — Financial Feasibility (Hard Gate):** A project must not be financially unfeasible. Proposals shown by adequate evidence to be financially unfeasible are **hard-rejected**. When evidence is insufficient, report **Not yet established**; do not treat missing evidence or illustrative estimates as either a pass or a rejection.
 2. **Priority 2 — Environmental Harm Flag & Mandatory Nature-Safe Alternative:** If a project achieves financial feasibility *only* by harming or degrading the environment, NEST may still report it—**but MUST clearly flag it as `Harmful to the Environment`** (bold red warning) **and automatically propose a nature-safe feasible alternative** if one exists.
 3. **Priority 3 — Nature-Linked Value Optimization:** Among feasible options, prioritize interventions where ecological preservation directly strengthens long-term financial value and reinvests returns into ecological health.
 

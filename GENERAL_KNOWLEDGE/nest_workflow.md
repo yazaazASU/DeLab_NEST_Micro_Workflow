@@ -24,7 +24,7 @@
 Evaluate every candidate site and proposal against NEST's strict priority hierarchy:
 
 1. **Priority 1 — Financial Feasibility (Hard Gate):**
-   - A project must not be financially unfeasible. Proposals that cannot achieve financial feasibility are **hard-rejected**.
+   - A project must not be financially unfeasible. Proposals shown by adequate evidence to be financially unfeasible are **hard-rejected**. If evidence is insufficient, report **Not yet established**; do not treat illustrative estimates as a pass or a rejection.
 2. **Priority 2 — Environmental Harm Flag & Mandatory Nature-Safe Alternative:**
    - If a project achieves financial feasibility *only* by harming or degrading the environment, NEST may report it **only with a bold `Harmful to the Environment` red flag**, and **must automatically propose a nature-safe feasible alternative** if one exists.
 3. **Priority 3 — Physical, Access & Regulatory Screening:**

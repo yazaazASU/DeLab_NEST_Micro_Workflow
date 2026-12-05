@@ -30,6 +30,8 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import shutil
+from financial_display import safe_financial_projects
 import re
 from pathlib import Path
 
@@ -57,6 +59,10 @@ def b64_png_thumb(path: Path, max_px: int = 96) -> str:
 
 
 def build_nest_22_dashboard(run_dir: Path, projects: list[dict], plot_title: str, root_dir: Path) -> Path:
+    projects = safe_financial_projects(projects)
+    demo = root_dir / "financial_irr_demo.html"
+    if demo.exists():
+        shutil.copyfile(demo, run_dir / demo.name)
     base_dash = run_dir / "intermediates" / "3engines_base_dashboard.html"
     if not base_dash.exists():
         raise FileNotFoundError(f"Missing Stage A base dashboard: {base_dash}")
@@ -1713,10 +1719,12 @@ function renderProjectCards() {{
             </div>
             <div style="display:flex;flex-direction:column;justify-content:space-between">
               <div>
+                <div class="box"><b>Financial feasibility: Not yet established.</b> Costs and revenue are illustrative, unverified estimates; IRR and ROI require a supported cash-flow study. <a href="financial_irr_demo.html" target="_blank" rel="noopener">Open the IRR teaching example ↗</a></div>
+                <details style="margin:8px 0"><summary>Information to collect or verify for the study</summary><ul><li>Land, construction, infrastructure and landscape costs, with sources and timing</li><li>Market demand, pricing, occupancy and revenue assumptions</li><li>Annual staffing, operating, maintenance and replacement costs</li><li>Project life, construction schedule and annual cash flows</li><li>Taxes, inflation, working capital, residual value, discount rate and financing</li><li>Ownership, permits, funding and risk assumptions</li></ul></details>
                 <div class="fin-kpi-grid">
-                  <div class="kpi-tile"><div class="k">Annual Revenue</div><div class="v">${{p.fin.rev}}</div><div class="s">Architecture + Landscape streams</div></div>
-                  <div class="kpi-tile"><div class="k">Projected IRR</div><div class="v" style="color:#A3473A">${{p.fin.irr}}</div><div class="s">20-yr concession · ROI ${{p.fin.roi}}</div></div>
-                  <div class="kpi-tile"><div class="k">Payback Period</div><div class="v">${{p.fin.payback}}</div><div class="s">Pilot: ${{p.fin.pilot.split('—')[0]}}</div></div>
+                  <div class="kpi-tile"><div class="k">Illustrative Annual Revenue</div><div class="v">${{p.fin.rev}}</div><div class="s">Unverified estimate</div></div>
+                  <div class="kpi-tile"><div class="k">IRR</div><div class="v" style="color:#A3473A">${{p.fin.irr}}</div><div class="s">ROI: ${{p.fin.roi}}</div></div>
+                  <div class="kpi-tile"><div class="k">Simple Payback</div><div class="v">${{p.fin.payback}}</div><div class="s">Illustrative; excludes financing and taxes</div></div>
                   <div class="kpi-tile"><div class="k">Built GFA / Site</div><div class="v">${{p.built_gfa}}</div><div class="s">${{p.area_feddans}} feddans · 0% variance</div></div>
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap">${{partnerPills}}</div>

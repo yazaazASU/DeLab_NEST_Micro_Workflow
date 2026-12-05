@@ -37,21 +37,20 @@ A 50–70 feddan project is a **choreographed Architectural & Landscape Ensemble
 
 ## 3. Flexible Project-Specific Guest Journey (`journey[]`, 3–7 Bespoke Moments)
 
-Every project is different—a nocturnal desert stargazing sanctuary, a coastal salt-harvesting festival, and a wetland research promenade should **never** be forced into the same rigid 6 boxes. Instead, every NEST proposal authors its own **`journey[]` (3–7 bespoke moments)** named specifically for that project, drawing from these **creative ingredients** as relevant:
-- **Arrival & Threshold**, **Core Nature Encounter**, **Activities & Discovery**, **Dining, Retail & Stay (where relevant)**, and **Atmosphere & Architectural Identity**.
+Every project authors a **`journey[]` of 3–7 project-specific moments**. Each moment belongs to one experience theme and has its own title and description. Include at least one moment for each mandatory theme: **Arrival & Threshold**, **Core Nature Encounter**, and **Atmosphere & Architectural Identity**. A theme may contain several moments. Optional themes may have no moments or several, as the project warrants; all moments together must total 3–7.
 
-### Reference Creative Ingredients (Not Rigid Boxes)
+### Experience themes
 
-Every NEST proposal **must** author a complete, vivid **6-Beat User Journey** from first arrival to departure:
+Use the themes below to shape the visitor experience. Select optional themes according to the project; do not invent facilities or activities just to include them.
 
-| Beat | Stage of Visit | What Must Be Defined |
+| Experience theme | Requirement | What its moments can describe |
 | :--- | :--- | :--- |
-| **1. Arrival & Threshold** | First 10 minutes | How guests arrive (car, shuttle, boat, trail), the sensory transition from highway/city into nature, and the first architectural threshold. |
-| **2. Core Nature Encounter** | The Hero Moment | The signature, novel encounter with the site's natural hero—what the user sees, touches, hears, and learns, and the stunning architectural space that frames it. |
-| **3. Secondary Activities & Trails** | 1–4 hours on site | Built elements, workshops, observation decks, water/land loops, and interactive moments across the 50–70 feddan landscape. |
-| **4. Dining & Retail** | Eat, Drink, Shop | Where guests eat, drink, and browse—curated local cuisine, artisan/nature retail, and shaded social courts tied directly to the site's ecology and culture. |
-| **5. Stay & Overnight (If Applicable)** | Dusk to Dawn | Eco-accommodation typology, privacy/viewshed siting, and how nightfall transforms the site (dark-sky stargazing, nocturnal wildlife, lantern-lit paths). |
-| **6. Atmosphere & Architectural Identity** | Sensory & Visual | The unmistakable mood—materials, daylight/shadow, breeze, acoustics, water reflections, and what the buildings actually look like in the landscape. |
+| **Arrival & Threshold** (`arrival_threshold`) | Mandatory | How guests reach and enter the site, including the transition into the landscape. |
+| **Core Nature Encounter** (`core_nature_encounter`) | Mandatory | How visitors experience the site's natural character through architecture and landscape. |
+| **Atmosphere & Architectural Identity** (`atmosphere_architectural_identity`) | Mandatory | Light, materials, sounds, spatial character and the overall feeling. |
+| **Secondary Activities & Trails** (`secondary_activities_trails`) | Optional | Activities, paths, workshops or viewpoints that suit the project. |
+| **Dining & Retail** (`dining_retail`) | Optional | Food, drink or retail where relevant. |
+| **Stay & Overnight** (`stay_overnight`) | Optional | Overnight experiences where appropriate. |
 
 ---
 
@@ -69,7 +68,7 @@ The way we describe every project must make it **immediately attractive and easy
 ## 5. Text-First + Satellite-Lock Architectural Visualization
 
 NEST does **not** require 3D Rhino massing or clay-lock renders. Instead:
-1. Stage B defines the **Architectural & Landscape Ensemble** (Built Elements & Spatial Anchors), **6-Beat User Journey**, **Atmosphere**, and **Visual Architectural Idea** in rich, concrete, de-metaphorized language.
+1. Stage B defines the **Architectural & Landscape Ensemble** (Built Elements & Spatial Anchors), **3–7-moment User Journey**, **Atmosphere**, and **Visual Architectural Idea** in rich, concrete, de-metaphorized language.
 2. `build_render_pack.py` pairs **`site_<N>_satellite_lock.png`** (real Esri World Imagery crop) with **`site_<N>_prompt.md`** (the experience-driven architectural brief) to produce editorial `16:9` aerial renders directly from text + satellite ground truth.
 
 ---

@@ -28,6 +28,11 @@ TEXT_FIELDS = (
     "title", "subtitle", "nature_hero", "program", "why_here", "form", "materials",
     "daily_use", "ecological_limits", "monitoring", "revenue_hypothesis",
 )
+JOURNEY_THEMES = (
+    "arrival_threshold", "core_nature_encounter", "atmosphere_architectural_identity",
+    "secondary_activities_trails", "dining_retail", "stay_overnight",
+)
+REQUIRED_JOURNEY_THEMES = frozenset(JOURNEY_THEMES[:3])
 SEED_SCHEMA = {
     "type": "object",
     "properties": {
@@ -40,8 +45,8 @@ SEED_SCHEMA = {
                 "rooms": {"type": "array", "minItems": 1, "items": {"type": "string"}}},
             "required": ["name", "use", "area_m2", "floors", "archetype", "rooms"], "additionalProperties": False}},
         "journey": {"type": "array", "minItems": 3, "maxItems": 7, "items": {
-            "type": "object", "properties": {"moment": {"type": "string"}, "detail": {"type": "string"}},
-            "required": ["moment", "detail"], "additionalProperties": False}},
+            "type": "object", "properties": {"theme": {"type": "string", "enum": list(JOURNEY_THEMES)}, "moment": {"type": "string"}, "detail": {"type": "string"}},
+            "required": ["theme", "moment", "detail"], "additionalProperties": False}},
     },
     "required": [*TEXT_FIELDS, "buildings", "journey"],
     "additionalProperties": False,
@@ -137,7 +142,11 @@ def model_design(candidate, title, brief, option, model, port, options):
             "counts as unverified design assumptions. Keep descriptions short. Use plain text and no HTML. "
             f"Return only a JSON object with these exact string keys: {', '.join(TEXT_FIELDS)}. "
             "Include buildings and journey as 3 to 7 project-specific "
-            "visitor moments, usually 4 to 6. Each journey item has a short moment and detail."
+            "visitor moments, usually 4 to 6. Each item has a theme, a short moment title and detail. "
+            "Include at least one moment for each mandatory experience theme: arrival_threshold, core_nature_encounter, "
+            "and atmosphere_architectural_identity. The secondary_activities_trails, dining_retail and "
+            "stay_overnight themes are optional. A theme may contain multiple moments; optional themes may "
+            "have none. Keep the total across all themes between 3 and 7."
         )},
         {"role": "user", "content": json.dumps(prompt, ensure_ascii=False)},
     ]
@@ -181,18 +190,21 @@ def model_design(candidate, title, brief, option, model, port, options):
                     raise ValueError("Each building needs named rooms in plain text.")
             if not isinstance(journey, list) or not 3 <= len(journey) <= 7:
                 raise ValueError("Expected 3 to 7 journey moments.")
-            if not all(isinstance(item, dict) and set(item) == {"moment", "detail"} and
+            if not all(isinstance(item, dict) and set(item) == {"theme", "moment", "detail"} and
+                       item["theme"] in JOURNEY_THEMES and
                        all(isinstance(item[k], str) and 0 < len(item[k].strip()) <= 1400 and
                            not any(symbol in item[k] for symbol in "<>") for k in ("moment", "detail"))
                        for item in journey):
-                raise ValueError("Each journey moment needs a nonempty plain-text moment and detail.")
+                raise ValueError("Each journey moment needs a valid theme and nonempty plain-text moment and detail.")
+            if not REQUIRED_JOURNEY_THEMES.issubset({item["theme"] for item in journey}):
+                raise ValueError("Journey must cover arrival, core nature encounter, and atmosphere/architectural identity.")
             return design
         except (AttributeError, KeyError, ValueError, TypeError) as exc:
             details = f"{exc} (Ollama stop: {response.get('done_reason', 'unknown')}, tokens: {response.get('eval_count', 'unknown')})"
             if attempt:
                 raise ValueError(f"Ollama returned an invalid design for candidate {candidate['site_rank']}: {details}") from exc
             print(f"[Ollama] Retrying candidate {candidate['site_rank']}: {details}", flush=True)
-            messages.append({"role": "user", "content": "Return only schema-compliant JSON with project-specific buildings and rooms, and 3 to 7 journey moments."})
+            messages.append({"role": "user", "content": "Return schema-compliant JSON with 3–7 journey moments covering arrival_threshold, core_nature_encounter, and atmosphere_architectural_identity at least once each."})
 
 
 def make_seed(rank, candidate, design, option):

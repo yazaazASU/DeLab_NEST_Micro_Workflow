@@ -22,6 +22,7 @@ from typing import Any
 
 import pymupdf as fitz  # PyMuPDF
 from PIL import Image
+from financial_display import safe_financial_projects
 
 ROOT = Path(__file__).resolve().parent
 
@@ -95,6 +96,7 @@ def build_pdf_html(
     plot_title: str,
     archive_dir: Path,
 ) -> tuple[str, str]:
+    projects = safe_financial_projects(projects)
     ui_logos = ROOT / "UI Handover" / "logos"
     nest_logo = _stage_logo(ui_logos / "nest-wordmark-black.png", archive_dir, "logo_nest", 280)
     delab_logo = _stage_logo(ui_logos / "delab-colour.png", archive_dir, "logo_delab", 240)
@@ -468,10 +470,13 @@ def build_pdf_html(
             f'</div>'
             f'{lz_html}'
             f'<h3>Investment &amp; Feasibility</h3>'
+            f'<p><b>Financial feasibility: Not yet established.</b> Costs and revenue are illustrative, unverified estimates. IRR and ROI require a supported cash-flow study; simple payback excludes taxes and financing.</p>'
+            f'<p><b>Information to collect or verify:</b> land, building and landscape costs; demand, prices and revenue; staffing, operating, maintenance and replacement costs; annual cash-flow timing and project life; taxes, inflation, working capital, residual value, discount rate, financing, ownership and permits.</p>'
+            f'<p><b>Teaching example, not a project forecast:</b> Invest $1,000,000 and receive $300,000 net at each year end for five years: illustrative IRR is approximately 15.24%, excluding taxes, financing and other real-world details. This does not establish feasibility.</p>'
             f'<table class="kpi-table"><tr>'
             f'<td><div class="kpi-k">Total CapEx</div><div class="kpi-v">{_esc(fin.get("capex", "—"))}</div></td>'
             f'<td><div class="kpi-k">Annual Revenue</div><div class="kpi-v">{_esc(fin.get("rev", "—"))}</div></td>'
-            f'<td><div class="kpi-k">Projected IRR</div><div class="kpi-v" style="color:#A3473A">{_esc(fin.get("irr", "—"))}</div></td>'
+            f'<td><div class="kpi-k">IRR</div><div class="kpi-v" style="color:#A3473A">{_esc(fin.get("irr", "—"))}</div></td>'
             f'<td><div class="kpi-k">Payback</div><div class="kpi-v">{_esc(fin.get("payback", "—"))}</div></td>'
             f'</tr></table>'
             f'{cs_html}'

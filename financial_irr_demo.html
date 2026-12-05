@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEST · IRR teaching example</title><style>
+body{font:16px/1.6 system-ui,sans-serif;background:#f8f4f1;color:#352b2a;margin:0;padding:32px}
+main{max-width:780px;margin:auto;background:white;border:1px solid #eadbd5;border-radius:18px;padding:clamp(20px,5vw,42px)}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.15;margin:.4em 0}h2{font-size:20px;margin-top:1.6em}
+.tag{color:#a3473a;font-size:13px;font-weight:700;letter-spacing:.08em}.notice{padding:14px;background:#fff1df;border-left:4px solid #c77937;border-radius:4px}
+.inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}label{font-size:13px;font-weight:700}
+input{box-sizing:border-box;display:block;width:100%;font:inherit;padding:10px;border:1px solid #cdbbb4;border-radius:8px}
+.result{margin-top:20px;background:#fff4ef;border-radius:12px;padding:20px}.number{font-size:38px;font-weight:750;color:#a3473a}
+small{color:#695953}code{background:#f3ece8;padding:2px 4px;border-radius:3px}
+</style></head><body><main>
+<div class="tag">NEST · TEACHING EXAMPLE</div><h1>What does IRR show?</h1>
+<p class="notice"><b>Illustration only.</b> These are invented teaching values, not a NEST project forecast or a feasibility conclusion. They omit taxes, financing, inflation and other real-world details.</p>
+<p>IRR is the annual rate at which the present value of future cash flows equals the initial investment. Change the example values to explore the idea.</p>
+<div class="inputs"><label>Initial investment ($)<input id="investment" type="number" value="1000000" min="1" step="10000"></label>
+<label>Net cash received each year ($)<input id="cash" type="number" value="300000" min="1" step="10000"></label>
+<label>Number of years<input id="years" type="number" value="5" min="1" max="100" step="1"></label></div>
+<div class="result"><small>Illustrative annual IRR</small><div id="result" class="number">—</div><div id="explanation"></div></div>
+<h2>How the default example works</h2><p>Invest $1,000,000 at the start and receive $300,000 at the end of each of five years. At approximately <b>15.24%</b> per year, those five discounted receipts add up to the original investment.</p>
+<p>For a real project, a financial study needs a year-by-year cash-flow model based on sourced costs, demand, revenue, operating expenses, timing, taxes and other assumptions. A calculated IRR alone does not establish feasibility.</p>
+<script>
+const ids=['investment','cash','years'];
+function update(){
+ const [investment,cash,years]=ids.map(id=>Number(document.getElementById(id).value));
+ const result=document.getElementById('result'), explanation=document.getElementById('explanation');
+ if(!Number.isFinite(investment)||!Number.isFinite(cash)||!Number.isInteger(years)||investment<=0||cash<=0||years<1||years>100){result.textContent='—';explanation.textContent='Enter positive values and 1–100 whole years.';return;}
+ const npv=r=>-investment+Array.from({length:years},(_,i)=>cash/Math.pow(1+r,i+1)).reduce((a,b)=>a+b,0);
+ let lo=-0.999999,hi=1; while(npv(hi)>0&&hi<1e6)hi*=2;
+ if(!Number.isFinite(npv(hi))||npv(hi)>0){result.textContent='—';explanation.textContent='Example is outside the supported calculation range.';return;}
+ for(let i=0;i<150;i++){let mid=(lo+hi)/2;if(npv(mid)>0)lo=mid;else hi=mid;}
+ const irr=(lo+hi)/2;result.textContent=(irr*100).toFixed(2)+'%';
+ explanation.textContent='At this rate, the discounted annual cash receipts approximately equal the initial investment.';
+}
+ids.forEach(id=>document.getElementById(id).addEventListener('input',update));update();
+</script></main></body></html>

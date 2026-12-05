@@ -31,6 +31,7 @@ from shapely.geometry import Point, Polygon, box, mapping, shape
 from shapely.ops import unary_union
 
 from heatmap_engine import LocalProjection
+from financial_display import REQUIRED_FINANCIAL_EVIDENCE
 
 FEDDAN_M2 = 4200.833
 
@@ -198,19 +199,24 @@ def _compute_financials(seed: dict, built_gfa_m2: float, site_m2: float) -> tupl
     rev_m = float(f.get("annual_rev_m_usd", max(4.5, tot_capex_m * 0.24)))
     opex_ratio = float(f.get("opex_ratio", 0.34))
     ebitda_m = rev_m * (1.0 - opex_ratio)
-    payback = tot_capex_m / max(ebitda_m, 0.5)
-    irr = min(28.0, max(9.5, (ebitda_m / max(tot_capex_m, 1.0)) * 100.0 + 3.2))
-    roi = (ebitda_m * 10.0 / max(tot_capex_m, 1.0)) * 100.0
+    payback = tot_capex_m / ebitda_m if ebitda_m > 0 and tot_capex_m > 0 else None
 
     fin = {
         "capex": f"${tot_capex_m:.1f}M",
         "capex_split": f"Building ${b_capex_m:.1f}M + Landscape ${l_capex_m:.1f}M",
         "rev": f"${rev_m:.1f}M/yr",
-        "irr": f"{irr:.1f}%",
-        "roi": f"{roi:.0f}%",
-        "payback": f"{payback:.1f} yrs",
+        "irr": "Not calculated",
+        "roi": "Not calculated",
+        "payback": f"{payback:.1f} yrs (illustrative)" if payback is not None else "Not estimated",
+        "feasibility_status": "Not yet established",
+        "estimate_status": "Illustrative estimates; inputs and assumptions are unverified",
+        "financial_method": "Simple payback uses estimated annual operating surplus before taxes, financing, replacement costs and changes over time. IRR and ROI require a supported cash-flow model.",
+        "assumptions": {"building_capex_usd_per_m2": b_rate, "landscape_capex_usd_per_m2": l_rate,
+                        "annual_revenue_usd_m": rev_m, "operating_cost_ratio": opex_ratio,
+                        "defaulted_inputs": [key for key in ("building_capex_usd_per_m2", "landscape_capex_usd_per_m2", "annual_rev_m_usd", "opex_ratio") if key not in f]},
+        "evidence_to_collect_or_verify": REQUIRED_FINANCIAL_EVIDENCE,
         "pilot": f.get("pilot", f"Phase 0 Arrival & Site Spine — ${max(1.8, tot_capex_m * 0.08):.1f}M"),
-        "scenarios": f.get("scenarios", f"Conservative {irr-2.8:.1f}% IRR · Base {irr:.1f}% IRR · Upside {irr+3.4:.1f}% IRR"),
+        "scenarios": "Not calculated; supported cash-flow scenarios are required.",
     }
     econ = {
         "revenue_mix": f.get("revenue_mix", [
@@ -985,6 +991,14 @@ def main():
         "",
         "## Portfolio Overview",
         "",
+        "**Financial feasibility: Not yet established.** Costs and revenue are illustrative, unverified estimates. IRR and ROI have not been calculated; simple payback omits taxes, financing and other costs.",
+        "",
+        "### Information to collect or verify for a financial study",
+        "",
+        *[f"- {item}" for item in REQUIRED_FINANCIAL_EVIDENCE],
+        "",
+        "**Teaching example, not a project forecast:** An initial investment of $1,000,000 followed by five annual net receipts of $300,000 has an IRR of approximately 15.24%. This ignores taxes, financing and other real-world details; it does not establish feasibility. Open `financial_irr_demo.html` to explore the example.",
+        "",
         "| Rank | Project | Idiom & Register | Area (Fed.) | Built GFA (FAR) | Buildings | CapEx | IRR | Payback |",
         "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
@@ -1050,7 +1064,9 @@ def main():
             f"- **Building → Nature:** {p.get('bldg_to_nature', '')}",
             "",
             "### Investment & CapEx Summary",
-            f"- **CapEx:** `{fin.get('capex', '—')}` ({fin.get('capex_split', '—')}) · **Revenue:** `{fin.get('rev', '—')}` · **IRR:** `{fin.get('irr', '—')}` · **Payback:** `{fin.get('payback', '—')}`",
+            f"- **Financial feasibility:** {fin.get('feasibility_status', 'Not yet established')} · {fin.get('estimate_status', 'Illustrative estimates; inputs and assumptions are unverified')}.",
+            f"- **Estimated CapEx:** `{fin.get('capex', '—')}` ({fin.get('capex_split', '—')}) · **Estimated revenue:** `{fin.get('rev', '—')}` · **IRR:** `{fin.get('irr', '—')}` · **Simple payback:** `{fin.get('payback', '—')}`",
+            f"- **Method:** {fin.get('financial_method', '')} Assumptions: `{fin.get('assumptions', {})}`.",
             f"- **Scenarios:** {fin.get('scenarios', '—')}",
         ]
         cs_items = p.get("commercial_screening") or []

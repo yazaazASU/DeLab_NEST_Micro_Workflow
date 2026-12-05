@@ -63,7 +63,7 @@ Every building concept produced by NEST must move beyond superficial biomimicry,
 - **Let Potential Emerge:** Stay open to new interpretations and functions instead of locking in a predetermined project before investigating the site.
 
 ### Data, Economic & Socio-Cultural Constraints
-- **Missing Data & Evidence-Backed Estimation Policy:** Never make unvalidated guesses, and do not skip mandatory metrics (including financial projections such as Expected Revenue, IRR, ROI, and payback period). When direct site or market data is missing, actively search for valid proxy, regional, benchmark, or nearest-neighbor data (up to 2.5 km for spatial values) to **predict or estimate** the numbers, and **show all supporting evidence and calculations**. Every reported value must carry a mandatory **data provenance label** indicating how much was directly observed vs. predicted/estimated (e.g., `Observed [X% coverage]`, `Predicted [method & source]`, or `Estimated [benchmark, reasoning & calculation]`).
+- **Missing Data & Evidence-Backed Estimation Policy:** Identify missing information and seek suitable, sourced evidence or benchmarks. Label illustrative estimates and their assumptions clearly. If the data or model needed for a metric is unavailable, show it as **not calculated** rather than inventing a value. Financial feasibility remains **not yet established** until supported by adequate evidence and analysis; an illustrative estimate is not a feasibility decision.
 - **Nature-Linked Returns:** Prioritize opportunities where protecting ecological health supports long-term value.
 - **Economic Value Study & Potential:** Evaluate investment feasibility, costs, revenue, and demand by investigating:
   - Potential users and visitors
