@@ -444,6 +444,8 @@ def build_pdf_html(
                 '<tbody>' + "".join(sk_rows) + '</tbody></table>'
             )
 
+        warnings = p.get("context_warnings") or []
+        warning_html = f'<p><b>Evidence review needed:</b> {_esc(" ".join(str(w) for w in warnings))}</p>' if warnings else ""
         sections.append(
             "<!DOCTYPE html><html><head><meta charset='utf-8'></head><body>"
             f'<div style="border-top:2.5pt solid {em["fg"]};padding-top:6pt;margin-bottom:4pt">'
@@ -459,6 +461,8 @@ def build_pdf_html(
             f'{er_html}'
             f'<div class="hook">{_esc(ts.get("hook"))}</div>'
             f'<p><b>Why Here:</b> {_esc(ts.get("why_here"))}</p>'
+            f'<p><b>Selected engine lenses:</b> {_esc(", ".join(str(x).title() for x in p.get("engine_lenses") or []) or "Not specified")}.</p>'
+            f'{warning_html}'
             f'<p>{_esc(p.get("thesis_detailed"))}</p>'
             f'<p><b>Orientation &amp; Massing:</b> {_esc(mr.get("orientation"))} {_esc(mr.get("shape_logic"))}</p>'
             f'<h3>Space Program ({_esc(p.get("built_gfa"))} across {len(vols)} Buildings)</h3>'

@@ -298,7 +298,9 @@ def build_project_from_seed(seed: dict, stage_a: dict, raster_bundle: Any = None
     return {
         "rank": rank,
         "engine": eng_norm,
+        "engine_lenses": seed.get("engine_lenses") or [],
         "candidate_rank": cand.get("site_rank"),
+        "context_warnings": seed.get("context_warnings") or [],
         "site_force_scores": cand.get("force_scores") or {},
         "site_force_score_engine": cand.get("dominant_engine"),
         "title": seed["title"],
@@ -977,7 +979,7 @@ def main():
     lines = [
         f"# NEST Executive Report — {plot_lbl}",
         "",
-        "> **Approach:** Independent Engine Portfolios (Crystals, Cells, Corals — No Combined Projects) + Evidence-First Space & Financial Brief",
+        "> **Approach:** Site-led proposals may draw on one or more engine lenses, with evidence-first space and financial briefs.",
         "",
         "## Engine-by-Engine Projects",
         "",
@@ -1025,8 +1027,11 @@ def main():
             f"## Site #{p['rank']}: {p['title']}",
             f"*{p.get('subtitle', '')}* — **{p['area_feddans']} feddans** (`{p['lat']:.5f}, {p['lon']:.5f}`)",
             "",
-            f"- **Site Selection & GIS Rationale:** {ts.get('why_here', '')} *(Lead Engine: {p.get('engine', 'Crystals')} · Access: {p.get('access', '—')}/100)*",
+            f"- **Site Selection & GIS Rationale:** {ts.get('why_here', '')} *(Candidate analysis: {p.get('engine', 'Crystals')} · Access: {p.get('access', '—')}/100)*",
+            f"- **Selected engine lenses:** {', '.join(str(x).title() for x in p.get('engine_lenses') or []) or 'Not specified'}; candidate analysis source: {p.get('engine', '—')}.",
         ]
+        if p.get("context_warnings"):
+            lines.append("- **Evidence review needed (non-blocking):** " + " ".join(str(w) for w in p["context_warnings"]))
         if er.get("lead") or er.get("peers"):
             lines.append("")
             lines.append("### Engine Reasoning (First-Person Trace)")

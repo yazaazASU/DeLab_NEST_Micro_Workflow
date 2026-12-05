@@ -628,9 +628,15 @@ def run_pipeline(data_dir: str, out_dir: str, plot_name: str, gk_dir: str) -> st
             cx, cy = float(active_xy[idx, 0]), float(active_xy[idx, 1])
             lon, lat = proj.to_ll(cx, cy)
 
-            # Independent per-engine selection (no cross-engine Merge/Combined)
+            # Nearby peaks are analysis evidence, not a required project strategy.
             conv: List[str] = [eng_label]
-            strategy = f"Select: {eng_label}"
+            for peer_key, peer_label, _, _, _ in ENGINE_SPECS:
+                if peer_key != eng_key and any(
+                    math.hypot(float(active_xy[peer_idx, 0]) - cx, float(active_xy[peer_idx, 1]) - cy) <= 350.0
+                    for peer_idx in engine_results[peer_key]["peaks"]
+                ):
+                    conv.append(peer_label)
+            strategy = "Not specified"
 
             fscores = {fn: round(float(res["force_scores"][fn][idx]), 1) for fn in FORCE_NAMES}
             dom_force = FORCE_NAMES[int(res["dom_idx"][idx])]

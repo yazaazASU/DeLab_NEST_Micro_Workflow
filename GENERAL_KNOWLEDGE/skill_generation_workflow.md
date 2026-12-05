@@ -27,7 +27,7 @@
 ## 2. Stratified Skill Allocation & Domain Slots (6–9 Skills per Project; 9 Default)
 
 Even if a project was a single-engine `Select` proposal, **all three engines (`Crystals`, `Corals`, `Cells`) contribute specialist skills** in Stage C, stratified by their role in the project's strategy (`Primary Lead` vs. `Specialist Contributor`):
-- **Default Complete Set:** **9 skills total** (**3 `Crystals Engine`** + **3 `Corals Engine`** + **3 `Cells Engine`**), or **6–9 dynamically weighted toward the project's Lead Engine(s)** (e.g., `3` from the Primary Lead engine + `2` from each supporting engine = `7` skills, or `3 + 3 + 3 = 9` for multi-engine merges / flagship projects).
+- **Default Complete Set:** **9 skills total** (**3 `Crystals Engine`** + **3 `Corals Engine`** + **3 `Cells Engine`**), or **6–9** weighted toward the project's selected engine lenses. When several lenses are selected, distribute skills across them without requiring a single lead or a hybrid; when none is specified, start evenly. All three engines remain represented in the template-based skill set.
 - Every skill must be grounded in **exact site numbers, distances, climate metrics, and spatial zones** from Stage A + Stage B—never generic architectural advice.
 
 ### A. Crystals Engine Skill Slots *(Development — Building Around, In, or At Points of Interest)*
@@ -240,7 +240,7 @@ When Stage C is executed for Project `#<rank>`, it produces two synchronized del
 ├── cell_02_extreme_climate_mutation.json       # Cells Skill 2 (Climatic / Ecological Constraint-to-Asset Adaptation)
 └── cell_03_reinterpretation_fallback.json      # Cells Skill 3 (Novelty Escalation & Safe Reinterpretation Fallback)
 ```
-*(When dynamically weighted to 6–8 skills, omit the lowest-priority slot(s) from supporting engines while keeping all 3 slots for the Primary Lead engine.)*
+*(When selecting 6–8 skills, allocate slots according to the specified lens or lenses; no particular project lens combination is mandatory.)*
 
 ### 4B. Live Dashboard Update (`<run_output_dir>/nest_dashboard.html`)
 1. Inject the array of generated skill JSON objects into `NEST_PROJECTS[rank - 1].generated_skills`.

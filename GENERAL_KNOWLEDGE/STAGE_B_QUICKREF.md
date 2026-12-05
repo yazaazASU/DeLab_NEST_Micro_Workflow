@@ -52,7 +52,7 @@
   "engine_trace": {
     "drivers": {"crystals": "...", "cells": "...", "corals": "..."},
     "baseline_proposal": "...",
-    "synthesis_note": "2-3 sentences on Select vs Merge."
+    "synthesis_note": "Explain any selected lens or combination and its evidence, or note that it is unspecified."
   },
   "engine_reasoning": {
     "lead": "As the <Engine> (<Theme> — <canonical definition from engine_charter.md>), I chose this site because <concrete GIS triggers>. Embodying my <Theme> definition (rather than the other engines' lenses), I <how the design directly fulfills that definition>.",

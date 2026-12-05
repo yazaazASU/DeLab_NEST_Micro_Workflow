@@ -1409,7 +1409,12 @@ function renderProjectCards() {{
     card.id = 'site-card-' + p.rank;
     card.className = 'proj-card';
     card.dataset.engine = p.engine || 'Crystals';
-    const engBadge = `${{p.engine || 'Crystals'}} Engine`;
+    const lensLabels = {{crystals: 'Crystals', cells: 'Cells', corals: 'Corals'}};
+    const selectedLenses = (Array.isArray(p.engine_lenses) ? p.engine_lenses : []).map(x => lensLabels[String(x).toLowerCase()]).filter(Boolean);
+    const engBadge = selectedLenses.length ? `${{selectedLenses.join(' + ')}} lens${{selectedLenses.length > 1 ? 'es' : ''}}` : `${{p.engine || 'Crystals'}} candidate analysis · lenses not specified`;
+    const contextWarnings = (Array.isArray(p.context_warnings) ? p.context_warnings : []).map(w => {{
+      const el = document.createElement('span'); el.textContent = String(w); return `<li>${{el.innerHTML}}</li>`;
+    }}).join('');
     const forceNames = ['Hydrology & Waterfront', 'Solar & Climate Intensity', 'Biodiversity & Ecology', 'Heritage & Culture Gravity', 'Civic & Service Deficit', 'Corridor & Network Connectivity'];
     const forceScores = p.site_force_scores || {{}};
     const forcePills = forceNames.filter(name => typeof forceScores[name] === 'number' && Number.isFinite(forceScores[name])).map(name => `<span class="pill" style="font-size:10.5px">${{name}}: ${{forceScores[name]}}/100</span>`).join('');
@@ -1627,6 +1632,7 @@ function renderProjectCards() {{
         <div>
           <h2>${{p.title}}</h2>
           <div class="sub">${{p.subtitle}}</div>
+          ${{contextWarnings ? `<div class="box" role="status"><b>Evidence review needed</b><ul>${{contextWarnings}}</ul><span>These warnings do not stop the workflow.</span></div>` : ''}}
           <div class="badge-row">
             <span class="pill" style="display:inline-flex;align-items:center;gap:5px;background:#302B2A;color:#FFFAF7;border-color:#302B2A">${{engineIconSVG(leadEng, 13, '#FFFAF7')}}${{engBadge}}</span>
             <span class="pill tier">${{visitMode}}</span>

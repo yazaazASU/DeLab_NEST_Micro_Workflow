@@ -2,7 +2,7 @@
 
 > **Master Architecture:** See [`WORKFLOW.md`](./WORKFLOW.md) for the overall `NEST ↔ 3 Engines` system architecture, autonomous execution model, Rule Precedence, and final output bundle.
 >
-> **Input / Output Role:** Ingests the 3 engines' outputs ([`engines_workflow.md`](./engines_workflow.md)), applies [`nature_first_design_principles.md`](./nature_first_design_principles.md), [`NEST_Landscape_Intelligence.md`](./NEST_Landscape_Intelligence.md) *(landscape-first)*, [`NEST_Architectural_Direction.md`](./NEST_Architectural_Direction.md), and [`NEST_Concept_Statement_Direction.md`](./NEST_Concept_Statement_Direction.md) *(competition-grade manifesto writing)*, **merges or selects** among the engine lenses, defines a **50–70 feddan (`21.0–29.4 ha`)** whole-site boundary for each of the Final 5 sites, and synthesizes **integrated Site (Landscape + Architecture) mega-national proposals** under the **Regenerative Monumentality** thesis.
+> **Input / Output Role:** Ingests the 3 engines' outputs ([`engines_workflow.md`](./engines_workflow.md)), applies [`nature_first_design_principles.md`](./nature_first_design_principles.md), [`NEST_Landscape_Intelligence.md`](./NEST_Landscape_Intelligence.md), [`NEST_Architectural_Direction.md`](./NEST_Architectural_Direction.md), and [`NEST_Concept_Statement_Direction.md`](./NEST_Concept_Statement_Direction.md). A proposal may use one lens, multiple lenses, or leave the choice unspecified; neither a hybrid nor a single-engine choice is required. It defines a **50–70 feddan (`21.0–29.4 ha`)** whole-site boundary for each selected site and develops the project.
 
 ---
 
@@ -42,8 +42,8 @@ Evaluate every candidate site and proposal against NEST's strict priority hierar
 
 ---
 
-## Stage 3: Cross-Engine Merging & Lens Selection
-For each surviving candidate site, NEST compares the **Crystals**, **Cells**, and **Corals** scores and GIS drivers to decide whether to **select** a single dominant lens or **merge** multiple lenses:
+## Stage 3: Flexible Engine Lenses
+For each candidate, consider the **Crystals**, **Cells**, and **Corals** scores and GIS drivers as analysis. The proposal can use one lens or multiple lenses, or leave the choice open when evidence is insufficient. Scores and nearby peaks do not automatically require or forbid any combination. The following are examples, not mandatory modes:
 
 | Mode | When NEST Uses It | Architectural Posture |
 | :--- | :--- | :--- |
@@ -68,7 +68,7 @@ For each surviving candidate site, NEST compares the **Crystals**, **Cells**, an
 ### Step 4B: Integrated Site + Building Co-Synthesis (`NEST_Architectural_Direction.md` + `NEST_Landscape_Intelligence.md`)
 1. **Deconstruct Engine Signals & Document Spatial Traceability (`engine_trace`):**
    - Extract *why* the site scored well across Crystals, Cells, and Corals (exact force scores, winning `2+`/`3+` synergy cliques, and top GIS layer drivers + distances from `stage_a_summary.json`).
-   - Record an explicit **`engine_trace`** block for every final project showing each engine's score + top GIS driver contribution, the raw Stage A baseline force signal, and how NEST (`Select` vs. `Merge`) elevated those converging forces into the winning integrated Site + Building proposal.
+   - Record an **`engine_trace`** explaining the available signals and how any selected lens or combination informed the project; distinguish unconfirmed interpretations from evidence.
 2. **Apply NEST Discovery Principles & Thinking Models:**
    - Use **first-principles**, **abductive**, **lateral**, and **systems thinking** to:
      - **Search for Unusual Combinations** across geology, climate, ecology, hydrology, and local culture.

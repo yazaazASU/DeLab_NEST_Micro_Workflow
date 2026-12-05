@@ -92,7 +92,7 @@ Bridges Stage A's spatial heatmaps directly to Stage B's final architectural pro
 | :--- | :--- | :--- | :--- |
 | Per-Engine Heatmap Contributions | `drivers.{crystals,cells,corals}` | Score (`0–100`) + top GIS heatmap driver & point contribution from `stage_a_summary.json` | Stage A |
 | Baseline Engine Proposal | `baseline_proposal` | What the raw 3-engine heatmap originally flagged (e.g., `Residential · 1,428 m² local-only proxy`) | Stage A |
-| How NEST Synthesized It | `synthesis_note` | 2–3 sentences explaining why NEST chose `Select` vs. `Merge` and how those exact heatmap signals + drivers were deconstructed and elevated into the winning landmark | Stage B |
+| How NEST Synthesized It | `synthesis_note` | Explain any selected lens or combination and how the available heatmap signals and drivers informed the proposal; the lens choice may remain unspecified. | Stage B |
 
 ### 2D. Two-Way Nature Integration *(Mandatory — Integrating Nature, Not Just Inspired By It)*
 | Field | Key (`NEST_PROJECTS`) | Format / Example | Source |
@@ -335,7 +335,7 @@ Kept in the Executive Report to avoid cluttering the dashboard card:
       "corals": "Corridor & Network Connectivity (48.8/100) — 22 m to primary arterial highway"
     },
     "baseline_proposal": "Hydrology & Waterfront + Solar & Climate Intensity Synergy (1,428 m² local catchment baseline)",
-    "synthesis_note": "2-3 sentences explaining why NEST chose Select vs. Merge and how Stage A's Nature-First Spatial Force heatmaps and GIS drivers were elevated into the winning mega-landmark."
+    "synthesis_note": "Explain any selected lens or combination and how Stage A's spatial signals and GIS drivers informed the proposal."
   },
   "idiom": "Tectonic Idiom name",
   "precedent": "Precedent 1 + Precedent 2",

@@ -89,11 +89,14 @@ def generate_skills_for_project(project: dict, count: int = 9) -> list[dict]:
     mr = project.get("massing_rationale") or {}
     orient = mr.get("orientation", "Aligned to prevailing breeze and low-glare solar axis.")
 
-    lead = str(project.get("engine") or strat).lower()
-    lead = next((name for name in ("crystals", "corals", "cells") if name.rstrip("s") in lead), "crystals")
-    lead_crystals = "Primary Lead" if lead == "crystals" else "Specialist Contributor"
-    lead_corals = "Primary Lead" if lead == "corals" else "Specialist Contributor"
-    lead_cells = "Primary Lead" if lead == "cells" else "Specialist Contributor"
+    if "engine_lenses" in project:
+        selected = {str(x).lower() for x in (project.get("engine_lenses") or [])} & {"crystals", "corals", "cells"}
+    else:
+        legacy_lead = str(project.get("engine") or strat).lower()
+        selected = {name for name in ("crystals", "corals", "cells") if name.rstrip("s") in legacy_lead}
+    lead_crystals = "Primary Lead" if "crystals" in selected else "Specialist Contributor"
+    lead_corals = "Primary Lead" if "corals" in selected else "Specialist Contributor"
+    lead_cells = "Primary Lead" if "cells" in selected else "Specialist Contributor"
 
     c1 = {
         "skill_id": "crystal_01_poi_viewshed_axis",
@@ -449,11 +452,18 @@ def generate_skills_for_project(project: dict, count: int = 9) -> list[dict]:
     }
 
     groups = {"crystals": [c1, c2, c3], "corals": [co1, co2, co3], "cells": [ce1, ce2, ce3]}
-    # Keep the three lead slots and the first supporting slot from each engine.
-    supporting = [name for name in groups if name != lead]
-    chosen = {name: (3 if name == lead else 1) for name in groups}
-    for i in range(count - 5):
-        chosen[supporting[i % 2]] += 1
+    if len(selected) == 1:
+        lead = next(iter(selected))
+        supporting = [name for name in groups if name != lead]
+        chosen = {name: (3 if name == lead else 1) for name in groups}
+        for i in range(count - 5):
+            chosen[supporting[i % 2]] += 1
+    else:
+        # Several or no selected lenses: start evenly, then prioritize selected lenses.
+        chosen = {name: 2 for name in groups}
+        order = [name for name in groups if name in selected] + [name for name in groups if name not in selected]
+        for name in order[:count - 6]:
+            chosen[name] += 1
     return [skill for name, group in groups.items() for skill in group[:chosen[name]]]
 
 

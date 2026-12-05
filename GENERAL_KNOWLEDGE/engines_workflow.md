@@ -77,7 +77,7 @@ For each force:
      - **Cells Hidden Potential (`Latent-Potential Adaptation Target`):** Rewards high-intensity, extreme, or colliding site/nature/context elements (`Hydrology × Solar`, `Hydrology × Biodiversity`, `Solar × Biodiversity`, contextual/heritage adaptation edges) whose untapped potential can be adapted into something new/better.
      - **Corals Hidden Potential (`Beneficial Relationship & Coordination Seam`):** Rewards high `3+ Multi-Force Synergy` + multi-element coordination seams where communities, ports, roads, natural systems, or heritage assets can work better together.
    - Identifies the **Top 5 distinct peaks per engine (`15` stratified candidates total, `≥ 450 m` intra-engine spacing)** in `hidden_opportunities.md` and `stage_a_summary.json`.
-   - Automatically detects **Cross-Engine Convergence (`≤ 350 m`)**, tagging each candidate with `converging_engines` and `recommended_strategy` (`Select` vs. `Merge`).
+   - Records nearby engine peaks (`≤ 350 m`) as `converging_engines` for analysis. They do not require or forbid a hybrid project; the strategy may remain unspecified.
    - Pre-packages **`skill_seeds.{crystals, cells, corals}`** per candidate site so **all 3 engines** are ready to generate downstream `skill_name.json` files when a project is selected from the NEST dashboard in Stage C.
 
 ---

@@ -3,7 +3,8 @@
 ## Current workflow
 
 - Stage A runs Crystals, Cells and Corals spatial analysis and records six force scores per candidate.
-- New local proposal seeds are drafted with Ollama. Its focused prompt includes selected candidate evidence, the lead engine's principle, experience and landscape guidance, and an instruction to distinguish observations from assumptions. It does not send full NEST documents. The default context remains 4,096 tokens.
+- A proposal may draw on one engine lens, several lenses, or leave the lens choice unspecified. Nearby peaks and scores are analytical evidence; they do not require or prohibit a hybrid.
+- New local proposal seeds are drafted with Ollama. Its focused prompt includes candidate force and engine scores, mapped feature pointers, scoring drivers, site area, access and warning flags, selected terrain/climate and other plot telemetry with its provenance, the lead engine's principle, and experience and landscape guidance. It does not send full GIS geometry, all telemetry or complete NEST documents: the full evidence remains in Stage A outputs for review. Missing evidence, pending terrain data, possible context-budget pressure, and numerical claims in key narrative fields produce non-blocking warnings for review; these are not complete fact checks. Character-based budget checks are estimates and cannot guarantee that all input fits. The default context remains 4,096 tokens.
 - Existing seeds are reused. The proposal-writing path permits a project-specific number of buildings and rooms and 3–7 journey moments covering the three mandatory experience themes.
 - Stage B carries the selected candidate's actual force scores to the dashboard. Scores are spatial signals, not proof of resource use or design performance.
 - Stage C runs on demand for selected projects. The retired template-based generator is documented in `archive/RETIRED_PROPOSAL_GENERATOR.md`.

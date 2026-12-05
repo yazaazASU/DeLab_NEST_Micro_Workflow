@@ -37,6 +37,8 @@ SEED_SCHEMA = {
     "type": "object",
     "properties": {
         **{field: {"type": "string"} for field in TEXT_FIELDS},
+        "engine_lenses": {"type": "array", "items": {"type": "string", "enum": ["crystals", "cells", "corals"]}},
+        "engine_lens_rationale": {"type": "string"},
         "buildings": {"type": "array", "minItems": 1, "items": {
             "type": "object", "properties": {
                 "name": {"type": "string"}, "use": {"type": "string"},
@@ -103,13 +105,30 @@ def choose_candidates(summary):
     return [pool[i] for i in sorted(selected, key=lambda i: ranked.get(pool[i]["site_rank"], len(ranked) + i))]
 
 
-def model_design(candidate, title, brief, option, model, port, options):
+def quantitative_claim_warnings(design):
+    """Flag claims for review; presence of a number is not proof of an error."""
+    fields = ("why_here", "form", "materials", "ecological_limits", "monitoring", "revenue_hypothesis")
+    with_numbers = [field.replace("_", " ") for field in fields if re.search(r"\d", str(design.get(field, "")))]
+    if not with_numbers:
+        return []
+    return ["Verify numerical claims in " + ", ".join(with_numbers) + " against site evidence; numbers may be design hypotheses, not measured facts."]
+
+
+def model_design(candidate, title, brief, option, model, port, options, plot_telemetry=None):
     evidence = {
         key: candidate.get(key) for key in
         ("site_rank", "dominant_engine", "terrain_class", "force_scores", "accessibility", "nat_dist_m")
     }
     evidence["mapped_features"] = candidate.get("gis_evidence", {}).get("map_feature_pointers", [])
     evidence["candidate_area_m2"] = (candidate.get("boundary") or {}).get("area_m2")
+    evidence["flags"] = candidate.get("flags") or {}
+    evidence["engine_scores"] = candidate.get("engine_scores") or {}
+    evidence["score_drivers"] = candidate.get("gis_evidence", {}).get("top_drivers_by_engine", {})
+    if plot_telemetry:
+        evidence["plot_telemetry"] = {
+            key: plot_telemetry[key] for key in ("dem_slope", "climate_tmy", "demographics", "agriculture_context")
+            if key in plot_telemetry
+        }
     engine_principles = {
         "crystals": "Develop around, in, or at site-specific points of interest.",
         "cells": "Adapt a specific site or contextual element to unlock its potential.",
@@ -121,9 +140,10 @@ def model_design(candidate, title, brief, option, model, port, options):
         "massing_idiom": option[0], "material_register_for_study": option[1],
         "nest_guidance": {
             "engine": engine_principles.get(lead_engine, "Explain the selected engine's site-specific role."),
+            "engine_lenses": engine_principles,
             "experience": "Create a distinctive project-specific experience in which nature is central, and show everyday human activities.",
             "landscape": "Consider what should be protected, restored, or used, and how the proposal affects the site.",
-            "evidence": "Force scores are spatial signals, not proof of demand, ecological performance, or resource use. Distinguish observations from unverified design assumptions.",
+            "evidence": "Scores and named drivers are analysis signals, not verified site facts or proof of demand, performance, or resource use. Distinguish observations from unverified design assumptions.",
         },
     }
     if brief and brief.strip():
@@ -135,6 +155,10 @@ def model_design(candidate, title, brief, option, model, port, options):
             "in why_here. Treat building materials as tests, not verified sources. "
             "Do not invent numerical environmental limits, measured performance, legal setbacks, or site facts. "
             "Identify missing evidence and describe design targets as unverified proposals. "
+            "The candidate's engine is an analysis source, not a restriction on the design. A project may use "
+            "one engine lens, several lenses, or leave the lenses unspecified if uncertain. Do not force or "
+            "exclude a combination. If supported by the evidence, provide engine_lenses and explain the "
+            "contribution of each selected lens in engine_lens_rationale. "
             "Describe ordinary resident use, a monitoring activity, an ecological limit, and a revenue "
             "hypothesis rather than a forecast. Choose the number of buildings and rooms according to the "
             "site, program and concept, without a prescribed count. For each building provide its name, use, "
@@ -150,6 +174,22 @@ def model_design(candidate, title, brief, option, model, port, options):
         )},
         {"role": "user", "content": json.dumps(prompt, ensure_ascii=False)},
     ]
+    context_warnings = []
+    if not evidence["mapped_features"]:
+        context_warnings.append("Mapped site features were unavailable in the proposal context; review the full Stage A evidence.")
+    if not evidence.get("force_scores"):
+        context_warnings.append("Stage A pillar scores were unavailable in the proposal context.")
+    if not plot_telemetry:
+        context_warnings.append("Plot-level terrain and climate telemetry was unavailable in the proposal context.")
+    elif "pending" in str((plot_telemetry.get("dem_slope") or {}).get("provenance", "")).lower():
+        context_warnings.append("Terrain slope in Stage A is marked pending; verify terrain before relying on it.")
+    # This is a conservative character-based warning, not an exact model token count.
+    estimated_input = sum(len(m["content"]) for m in messages) / 3.0
+    available_input = max(0, int(options.get("num_ctx", 4096)) - int(options.get("num_predict", 2200)))
+    if estimated_input > available_input * 0.8:
+        context_warnings.append("The proposal context may be too large for the configured window; information may be truncated. Review the full Stage A evidence or use a larger context.")
+    for warning in context_warnings:
+        print(f"[Context warning] {warning}", flush=True)
     for attempt in range(2):
         payload = {
             "model": model, "messages": messages, "format": SEED_SCHEMA,
@@ -198,6 +238,16 @@ def model_design(candidate, title, brief, option, model, port, options):
                 raise ValueError("Each journey moment needs a valid theme and nonempty plain-text moment and detail.")
             if not REQUIRED_JOURNEY_THEMES.issubset({item["theme"] for item in journey}):
                 raise ValueError("Journey must cover arrival, core nature encounter, and atmosphere/architectural identity.")
+            actual_prompt = response.get("prompt_eval_count")
+            if isinstance(actual_prompt, int) and available_input and actual_prompt >= available_input * 0.9:
+                warning = "The actual input token count approaches the available context budget; check for truncation and consider a larger context."
+                if warning not in context_warnings:
+                    context_warnings.append(warning)
+                    print(f"[Context warning] {warning}", flush=True)
+            for warning in quantitative_claim_warnings(design):
+                context_warnings.append(warning)
+                print(f"[Evidence warning] {warning}", flush=True)
+            design["_context_warnings"] = context_warnings
             return design
         except (AttributeError, KeyError, ValueError, TypeError) as exc:
             details = f"{exc} (Ollama stop: {response.get('done_reason', 'unknown')}, tokens: {response.get('eval_count', 'unknown')})"
@@ -209,6 +259,12 @@ def model_design(candidate, title, brief, option, model, port, options):
 
 def make_seed(rank, candidate, design, option):
     engine = candidate["dominant_engine"].lower()
+    lenses = design.get("engine_lenses")
+    if not isinstance(lenses, list):
+        lenses = []
+    lenses = list(dict.fromkeys(x.lower() for x in lenses if isinstance(x, str) and x.lower() in ENGINES))
+    rationale = design.get("engine_lens_rationale") or "Engine lens choice is not specified."
+    strategy = "Hybrid: " + " + ".join(x.title() for x in lenses) if len(lenses) > 1 else ("Select: " + lenses[0].title() if lenses else "Not specified")
     area_m2 = (candidate.get("boundary") or {}).get("area_m2")
     if not isinstance(area_m2, (int, float)) or isinstance(area_m2, bool) or not math.isfinite(area_m2) or area_m2 <= 0:
         raise ValueError(f"Candidate {candidate.get('site_rank')} is missing a valid boundary area.")
@@ -229,17 +285,18 @@ def make_seed(rank, candidate, design, option):
             ],
         })
     return {
-        "rank": rank, "candidate_rank": candidate["site_rank"], "engine": engine,
+        "rank": rank, "candidate_rank": candidate["site_rank"], "engine": engine, "engine_lenses": lenses,
+        "context_warnings": design.get("_context_warnings") or [],
         "title": design["title"], "subtitle": design["subtitle"], "nature_hero": design["nature_hero"],
         "idiom": option[0], "concept_register": option[1], "primary_material": design["materials"],
         "program_anchor": design["program"], "target_feddans": target_feddans, "site_bearing_deg": 0,
-        "strategy": "Select", "is_water": False, "tier": "Concept stage",
+        "strategy": strategy, "is_water": False, "tier": "Concept stage",
         "precedent": "Confirm a regional construction precedent with local practitioners during verification.",
         "thesis_summary": {"hook": design["daily_use"], "why_here": design["why_here"],
                            "key_program": design["program"], "gesture_line": design["form"]},
         "thesis_detailed": " ".join(design[key] for key in ("why_here", "daily_use", "form", "materials", "ecological_limits", "monitoring")),
-        "engine_trace": {"baseline_proposal": design["program"], "synthesis_note": f"Independent {engine} proposal.", "drivers": {engine: design["why_here"]}},
-        "engine_reasoning": {"lead": f"{engine.title()} leads. {design['why_here']}"},
+        "engine_trace": {"baseline_proposal": design["program"], "synthesis_note": rationale, "drivers": {engine: design["why_here"]}},
+        "engine_reasoning": {"lead": f"{engine.title()} candidate analysis. {design['why_here']}"},
         "nature_to_bldg": design["form"], "bldg_to_nature": design["ecological_limits"],
         "experience_arc": {"core_idea": design["daily_use"], "journey": design["journey"]},
         "activities": [design["program"], design["daily_use"], design["monitoring"]],
@@ -256,7 +313,8 @@ def make_seed(rank, candidate, design, option):
 
 def create_model_seeds(run_dir, title, brief, model, port, gpu_layers):
     summary_path = run_dir / "intermediates/stage_a_summary.json"
-    candidates = choose_candidates(json.loads(summary_path.read_text(encoding="utf-8")))
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    candidates = choose_candidates(summary)
     if model not in list_models(port):
         raise ValueError(f"Ollama does not list the model {model!r}. Install it locally or choose an available model.")
     target = run_dir / "intermediates/seeds"
@@ -270,7 +328,8 @@ def create_model_seeds(run_dir, title, brief, model, port, gpu_layers):
         drafts.mkdir()
         for rank, (candidate, option) in enumerate(zip(candidates, DESIGN_OPTIONS), 1):
             print(f"[Ollama] {model}: drafting project {rank}/{len(candidates)} for candidate {candidate['site_rank']}", flush=True)
-            design = model_design(candidate, title, brief, option, model, port, options)
+            design = model_design(candidate, title, brief, option, model, port, options,
+                                  plot_telemetry=summary.get("observed_plot_telemetry"))
             (drafts / f"site_{rank}_seed.json").write_text(
                 json.dumps(make_seed(rank, candidate, design, option), indent=2, ensure_ascii=False),
                 encoding="utf-8",

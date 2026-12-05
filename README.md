@@ -79,4 +79,4 @@ To run the two shortlisted plots after Siwa, open this repository in Antigravity
 
 ## Generate project skills on demand
 
-Select a project rank from the dashboard, then run `python stage_c_skills.py --run-dir "Outputs/<PLOT_NAME>" --sites 1 --count 7` and rebuild the dashboard with `python build_nest_dashboard.py --run-dir "Outputs/<PLOT_NAME>"`. The count may be 6–9 and defaults to 9; all three engines contribute and the lead engine retains three skills. Use `--all` only when skills are explicitly wanted for every project.
+Select a project rank from the dashboard, then run `python stage_c_skills.py --run-dir "Outputs/<PLOT_NAME>" --sites 1 --count 7` and rebuild the dashboard with `python build_nest_dashboard.py --run-dir "Outputs/<PLOT_NAME>"`. The count may be 6–9 and defaults to 9; all three engines contribute. Selected lenses are prioritized without requiring a particular combination. Use `--all` only when skills are explicitly wanted for every project.
