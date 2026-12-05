@@ -21,6 +21,19 @@ from __future__ import annotations
 import json
 
 
+LAYER_RAMPS = {
+    "Hidden Potential": ("Untapped Potential", "#000004 #420A68 #932667 #DD513A #FCA50A #FCFFA4"),
+    "Mixed-Use (2+)": ("Balanced Pair Synergy", "#000004 #3B0F70 #8C2981 #DE4968 #FE9F6D #FCFDBF"),
+    "Mixed-Use (3+)": ("Balanced Trio Synergy", "#0D0887 #6A00A8 #B12A90 #E16462 #FCA636 #F0F921"),
+    "Hydrology & Waterfront": ("Hydrology Signal", "#FFFFD9 #C7E9B4 #41B6C4 #225EA8 #081D58"),
+    "Solar & Climate Intensity": ("Solar & Climate Signal", "#FFFFCC #FED976 #FD8D3C #E31A1C #800026"),
+    "Biodiversity & Ecology": ("Biodiversity Signal", "#FFFFE5 #ADDD8E #41AB5D #006837 #004529"),
+    "Heritage & Culture Gravity": ("Heritage Gravity", "#F7F4F9 #DF65B0 #CE1256 #980043 #67001F"),
+    "Civic & Service Deficit": ("Civic Deficit", "#FFF5EB #FDAE6B #F16913 #D94801 #7F2704"),
+    "Corridor & Network Connectivity": ("Corridor Connectivity", "#440154 #3B528B #21918C #5EC962 #FDE725"),
+}
+
+
 def build_3engine_dashboard(
     bounds,
     nx,
@@ -41,7 +54,7 @@ def build_3engine_dashboard(
     center_lat = (bounds[0][0] + bounds[1][0]) / 2
     center_lon = (bounds[0][1] + bounds[1][1]) / 2
     typ_hex = [f"rgb({r},{g},{b})" for r, g, b in typ_colors_rgb]
-    all_layers = ["Best-Fit Typology", "Hidden Potential", *typ_names]
+    all_layers = ["Best-Fit Typology", *LAYER_RAMPS]
 
     html = """<!DOCTYPE html>
 <html lang="en">
@@ -280,6 +293,12 @@ def build_3engine_dashboard(
       <div id="stage-group-1" class="stage-group">
         <span class="stage-tag">Inspect Force</span>
         <div id="stage1-chips" style="display:inline-flex;gap:3px;flex-wrap:wrap"></div>
+      </div>
+      <div id="stage-group-2" class="stage-group">
+        <span class="stage-tag">Stage 2 · Force Balance</span>
+        <button type="button" class="layer-chip" data-layer="Best-Fit Typology" onclick="setLayerByStage(2, 'Best-Fit Typology')">Dominant Force</button>
+        <button type="button" class="layer-chip" data-layer="Mixed-Use (2+)" onclick="setLayerByStage(2, 'Mixed-Use (2+)')">Balanced Pair</button>
+        <button type="button" class="layer-chip" data-layer="Mixed-Use (3+)" onclick="setLayerByStage(2, 'Mixed-Use (3+)')">Balanced Trio</button>
       </div>
     </div>
   </div>
@@ -552,26 +571,17 @@ const LAYER_EXPLANATIONS = {
   'Corridor & Network Connectivity': '<strong>Stage 1 · Corridor &amp; Network Connectivity:</strong> Seams linking roads, ports, ferries, and regional transit access.',
 };
 
-const LAYER_RAMPS = {
-  'Hidden Potential': { label: 'Untapped Potential (0–100)', css: 'linear-gradient(90deg, #000004, #420A68, #932667, #DD513A, #FCA50A, #FCFFA4)' },
-  'Mixed-Use (2+)':   { label: 'Balanced Pair Synergy (0–100)', css: 'linear-gradient(90deg, #000004, #3B0F70, #8C2981, #DE4968, #FE9F6D, #FCFDBF)' },
-  'Mixed-Use (3+)':   { label: 'Balanced Trio Synergy (0–100)', css: 'linear-gradient(90deg, #0D0887, #6A00A8, #B12A90, #E16462, #FCA636, #F0F921)' },
-  'Hydrology & Waterfront':          { label: 'Hydrology Signal (0–100)', css: 'linear-gradient(90deg, #FFFFD9, #C7E9B4, #41B6C4, #225EA8, #081D58)' },
-  'Solar & Climate Intensity':       { label: 'Solar & Climate Signal (0–100)', css: 'linear-gradient(90deg, #FFFFCC, #FED976, #FD8D3C, #E31A1C, #800026)' },
-  'Biodiversity & Ecology':          { label: 'Biodiversity Signal (0–100)', css: 'linear-gradient(90deg, #FFFFE5, #ADDD8E, #41AB5D, #006837, #004529)' },
-  'Heritage & Culture Gravity':      { label: 'Heritage Gravity (0–100)', css: 'linear-gradient(90deg, #F7F4F9, #DF65B0, #CE1256, #980043, #67001F)' },
-  'Civic & Service Deficit':         { label: 'Civic Deficit (0–100)', css: 'linear-gradient(90deg, #FFF5EB, #FDAE6B, #F16913, #D94801, #7F2704)' },
-  'Corridor & Network Connectivity': { label: 'Corridor Connectivity (0–100)', css: 'linear-gradient(90deg, #440154, #3B528B, #21918C, #5EC962, #FDE725)' },
-};
+const LAYER_RAMPS = __LAYER_RAMPS__;
 
 function updateLegend(layerName) {
   const box = document.getElementById('legend-content');
   const ramp = LAYER_RAMPS[layerName] || { label: layerName + ' (0–100)', css: 'linear-gradient(90deg, #1E1B4B, #A3473A, #FF614C, #FDE047)' };
+  const dominant = layerName === 'Best-Fit Typology';
+  const swatches = dominant ? TYP_NAMES.map((n, i) =>
+    `<span class="legend-swatch"><span class="legend-dot" style="background:${TYP_COLORS[i]}"></span>${n.split('&')[0].trim()}</span>`
+  ).join('') : '';
   if (box) {
-    if (layerName === 'Best-Fit Typology') {
-      const swatches = TYP_NAMES.map((n, i) =>
-        `<span class="legend-swatch"><span class="legend-dot" style="background:${TYP_COLORS[i]}"></span>${n.split('&')[0].trim()}</span>`
-      ).join('');
+    if (dominant) {
       box.innerHTML = `<span class="legend-title">Dominant Force:</span><div class="legend-swatches">${swatches}</div>`;
     } else {
       box.innerHTML = `
@@ -584,7 +594,6 @@ function updateLegend(layerName) {
       `;
     }
   }
-  const hasProjects = (typeof NEST_PROJECTS !== 'undefined' && Array.isArray(NEST_PROJECTS) && NEST_PROJECTS.length > 0);
   [0, 1, 2, 3].forEach(i => {
     const ml = document.getElementById('map-legend-' + i);
     if (!ml) return;
@@ -594,12 +603,14 @@ function updateLegend(layerName) {
            <span class="map-legend-key"><span class="key-form"></span>Building Form</span>
          </div>`
       : '';
-    ml.innerHTML = `
+    const scoreLegend = dominant
+      ? `<span class="map-legend-title">Dominant Force</span><div class="legend-swatches">${swatches}</div>`
+      : `
       <span class="map-legend-title">${ramp.label}</span>
       <div class="map-legend-ramp" style="background:${ramp.css}"></div>
       <div class="map-legend-ticks"><span>0 Low</span><span>50</span><span>100 Peak</span></div>
-      ${keysHtml}
     `;
+    ml.innerHTML = scoreLegend + keysHtml;
   });
 }
 
@@ -1515,6 +1526,10 @@ function renderSynLab() {
         "__TYP_NAMES__": json.dumps(typ_names),
         "__TYP_COLORS__": json.dumps(typ_hex),
         "__ALL_LAYERS__": json.dumps(all_layers),
+        "__LAYER_RAMPS__": json.dumps({
+            name: {"label": f"{label} (0–100)", "css": f"linear-gradient(90deg, {', '.join(colors.split())})"}
+            for name, (label, colors) in LAYER_RAMPS.items()
+        }),
         "__ENGINES__": json.dumps(engines_data),
         "__SPACE_TEMPLATES__": json.dumps(space_templates),
         "__EFF_RATIOS__": json.dumps(eff_ratios),

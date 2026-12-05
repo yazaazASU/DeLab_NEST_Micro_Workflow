@@ -25,6 +25,7 @@ from shapely.geometry import Point, Polygon, MultiPolygon, shape, mapping, box
 from shapely.ops import unary_union
 
 from heatmap_engine import LocalProjection
+from raster_ground_truth import RasterBundle
 
 STEP_M = 30.0
 MARGIN_M = 180.0
@@ -113,9 +114,13 @@ class Terrain:
         return Terrain(d["x0"], d["y0"], d["step"], np.array(d["z"], dtype=float), d["z_ref"], d.get("source", "cache"))
 
 
-def load_dem(project: dict, site_m: Polygon, proj: LocalProjection, cache_dir: Path) -> Terrain:
+def load_dem(
+    project: dict, site_m: Polygon, proj: LocalProjection, cache_dir: Path,
+    raster_bundle: RasterBundle | None = None, *, local_only: bool = False,
+) -> Terrain:
     cache = cache_dir / f"site_{project.get('rank', 1)}_dem.json"
-    if cache.exists():
+    has_local_dsm = raster_bundle is not None and raster_bundle.dsm is not None
+    if not local_only and not has_local_dsm and cache.exists():
         return Terrain.from_dict(json.loads(cache.read_text(encoding="utf-8")))
     minx, miny, maxx, maxy = site_m.bounds
     x0 = math.floor((minx - MARGIN_M) / STEP_M) * STEP_M
@@ -125,14 +130,36 @@ def load_dem(project: dict, site_m: Polygon, proj: LocalProjection, cache_dir: P
     xs = [x0 + i * STEP_M for i in range(nx)]
     ys = [y0 + j * STEP_M for j in range(ny)]
     lonlats = [proj.to_lonlat(x, y) for y in ys for x in xs]
-    elev = np.array(_query_elevations(lonlats), dtype=float).reshape(ny, nx)
+    samples = None
+    source = "SRTM 30 m (opentopodata) / Open-Meteo fallback"
+    if raster_bundle is not None and has_local_dsm:
+        lon, lat = np.asarray(lonlats).T
+        local = raster_bundle.sample_dsm(lon, lat)
+        if local is not None:
+            missing = ~np.isfinite(local)
+            grid_xy = np.array([(x, y) for y in ys for x in xs])
+            if (~missing).any() and not any(site_m.covers(Point(*xy)) for xy in grid_xy[missing]):
+                samples = local
+                source = "Local Copernicus DSM"
+                if missing.any():
+                    # Extend the nearest sample only into the display margin outside the site.
+                    valid_xy = grid_xy[~missing]
+                    valid_z = local[~missing]
+                    for index in np.flatnonzero(missing):
+                        nearest = np.argmin(np.sum((valid_xy - grid_xy[index]) ** 2, axis=1))
+                        samples[index] = valid_z[nearest]
+                    source += " (margin extended from nearest valid sample)"
+    if samples is None:
+        if local_only:
+            raise ValueError(f"Local Copernicus DSM does not cover candidate {project.get('rank', 1)}.")
+        samples = np.array(_query_elevations(lonlats), dtype=float)
+    elev = samples.reshape(ny, nx)
     pad = np.pad(elev, 1, mode="edge")
     sm = sum(pad[dy:dy + ny, dx:dx + nx] for dy in range(3) for dx in range(3)) / 9.0
     sm = 0.5 * elev + 0.5 * sm
-    raw_t = Terrain(x0, y0, STEP_M, sm - float(sm.min()), 0.0, "SRTM 30 m (opentopodata) / Open-Meteo fallback")
     inside_raw = [float(sm[j, i]) for j, yy in enumerate(ys) for i, xx in enumerate(xs) if site_m.contains(Point(xx, yy))]
     z_ref = float(min(inside_raw)) if inside_raw else float(sm.min())
-    ter = Terrain(x0, y0, STEP_M, np.maximum(sm - z_ref, 0.0), z_ref, raw_t.source)
+    ter = Terrain(x0, y0, STEP_M, np.maximum(sm - z_ref, 0.0), z_ref, source)
     cache_dir.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps(ter.to_dict()), encoding="utf-8")
     return ter
@@ -511,16 +538,18 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--run-dir", type=Path, required=True)
     ap.add_argument("--data-dir", type=str, default="")
+    ap.add_argument("--local-only", action="store_true", help="Require local DSM coverage")
     ap.add_argument("--apply", action="store_true", help="Write terrain_analysis, terrain_grid, and embedded footprints to stage_b_projects.json")
     a = ap.parse_args()
     pjson = a.run_dir / "stage_b_projects.json"
     projects = json.loads(pjson.read_text(encoding="utf-8"))
+    raster_bundle = RasterBundle(Path(a.data_dir)) if a.data_dir else None
     for p in projects:
         site_ll = shape(p["geojson"])
         c = site_ll.centroid
         proj = LocalProjection(c.x, c.y)
         site_m = proj.geom_to_meters(site_ll)
-        t = load_dem(p, site_m, proj, a.run_dir / "intermediates" / "terrain")
+        t = load_dem(p, site_m, proj, a.run_dir / "intermediates" / "terrain", raster_bundle, local_only=a.local_only)
         r = analyse(p, t, site_m, proj)
         if a.apply:
             apply_terrain_embedding_to_project(p, t, r, site_m, proj)

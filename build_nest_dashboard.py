@@ -1404,7 +1404,10 @@ function renderProjectCards() {{
     card.className = 'proj-card';
     card.dataset.engine = p.engine || 'Crystals';
     const engBadge = `${{p.engine || 'Crystals'}} Engine`;
-    const resPills = (p.resources_utilized || []).map(r => `<span class="pill ok" style="font-size:10.5px">${{r}}</span>`).join('');
+    const forceNames = ['Hydrology & Waterfront', 'Solar & Climate Intensity', 'Biodiversity & Ecology', 'Heritage & Culture Gravity', 'Civic & Service Deficit', 'Corridor & Network Connectivity'];
+    const forceScores = p.site_force_scores || {{}};
+    const forcePills = forceNames.filter(name => typeof forceScores[name] === 'number' && Number.isFinite(forceScores[name])).map(name => `<span class="pill" style="font-size:10.5px">${{name}}: ${{forceScores[name]}}/100</span>`).join('');
+    const forceEngine = p.site_force_score_engine ? `${{p.site_force_score_engine}} candidate` : 'Stage A candidate';
 
     const rawFlags = Array.isArray(p.flags) ? p.flags : Object.entries(p.flags || {{}}).filter(([,v]) => !!v).map(([k]) => k.replace(/_/g, ' '));
     const flagPills = (rawFlags.length ? rawFlags : ['✓ Standard Compliance']).map(f => `<span class="pill ${{f.includes('✓') ? 'ok' : 'warn'}}">${{f}}</span>`).join('');
@@ -1692,7 +1695,7 @@ function renderProjectCards() {{
               <div class="diag-lbl"><span>Why This Site &amp; Landscape Strategy</span><span>${{p.area_feddans}} Feddans</span></div>
               <div class="micro-chips">
                 <div class="mchip"><div class="mk">Why Here</div>${{p.thesis_summary.why_here}}</div>
-                <div class="mchip"><div class="mk">Site Resources Utilized</div>${{resPills || 'All active plot forces'}}${{p.resource_coverage_rationale ? `<div style="margin-top:4px;color:#625753;font-size:11px">${{p.resource_coverage_rationale}}</div>` : ''}}</div>
+                <div class="mchip"><div class="mk">Stage A Site Analysis</div>${{forcePills || 'Pillar scores unavailable for this project.'}}${{forcePills ? `<div style="margin-top:4px;color:#625753;font-size:11px">${{forceEngine}} · spatial signals, not proof of resource use</div>` : ''}}</div>
                 <div class="mchip"><div class="mk">Landscape Backbone</div>${{p.landscape_summary.backbone || ''}}</div>
                 <div class="mchip"><div class="mk">Architecture–Landscape Interface</div>${{p.landscape_summary.arch_interface || ''}}</div>
               </div>
@@ -2005,7 +2008,7 @@ function renderSkillsTab() {{
   if (badge) badge.textContent = `${{filtered.length}} of ${{NEST_STAGE_C_SKILLS.length}} skills`;
 
   if (!NEST_STAGE_C_SKILLS.length) {{
-    container.innerHTML = `<div class="box" style="grid-column:1/-1"><b>No Stage C skills generated yet.</b> Run <code>python stage_c_skills.py --run-dir &lt;run_dir&gt; --all</code> and rebuild the dashboard.</div>`;
+    container.innerHTML = `<div class="box" style="grid-column:1/-1"><b>No Stage C skills generated yet.</b> Run <code>python stage_c_skills.py --run-dir &lt;run_dir&gt; --sites &lt;project_rank&gt;</code> and rebuild the dashboard.</div>`;
     return;
   }}
 
