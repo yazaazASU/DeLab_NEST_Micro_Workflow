@@ -446,6 +446,10 @@ def build_pdf_html(
 
         warnings = p.get("context_warnings") or []
         warning_html = f'<p><b>Evidence review needed:</b> {_esc(" ".join(str(w) for w in warnings))}</p>' if warnings else ""
+        coverage = p.get("site_coverage") or {"status": "unknown", "message": "The original analysis boundary is unavailable; site coverage could not be checked."}
+        coverage_message = coverage.get("message") or ""
+        outside_area = coverage.get("outside_area_m2")
+        coverage_html = f'<p><b>Site coverage warning:</b> {_esc(coverage_message)}' + (f' Outside area: {_esc(outside_area)} m².' if outside_area is not None else '') + '</p>' if coverage_message else ""
         sections.append(
             "<!DOCTYPE html><html><head><meta charset='utf-8'></head><body>"
             f'<div style="border-top:2.5pt solid {em["fg"]};padding-top:6pt;margin-bottom:4pt">'
@@ -462,6 +466,7 @@ def build_pdf_html(
             f'<div class="hook">{_esc(ts.get("hook"))}</div>'
             f'<p><b>Why Here:</b> {_esc(ts.get("why_here"))}</p>'
             f'<p><b>Selected engine lenses:</b> {_esc(", ".join(str(x).title() for x in p.get("engine_lenses") or []) or "Not specified")}.</p>'
+            f'{coverage_html}'
             f'{warning_html}'
             f'<p>{_esc(p.get("thesis_detailed"))}</p>'
             f'<p><b>Orientation &amp; Massing:</b> {_esc(mr.get("orientation"))} {_esc(mr.get("shape_logic"))}</p>'

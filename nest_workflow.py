@@ -122,6 +122,7 @@ def model_design(candidate, title, brief, option, model, port, options, plot_tel
     evidence["mapped_features"] = candidate.get("gis_evidence", {}).get("map_feature_pointers", [])
     evidence["candidate_area_m2"] = (candidate.get("boundary") or {}).get("area_m2")
     evidence["flags"] = candidate.get("flags") or {}
+    evidence["site_coverage"] = candidate.get("site_coverage")
     evidence["engine_scores"] = candidate.get("engine_scores") or {}
     evidence["score_drivers"] = candidate.get("gis_evidence", {}).get("top_drivers_by_engine", {})
     if plot_telemetry:
@@ -175,6 +176,8 @@ def model_design(candidate, title, brief, option, model, port, options, plot_tel
         {"role": "user", "content": json.dumps(prompt, ensure_ascii=False)},
     ]
     context_warnings = []
+    if (candidate.get("site_coverage") or {}).get("message"):
+        context_warnings.append(candidate["site_coverage"]["message"])
     if not evidence["mapped_features"]:
         context_warnings.append("Mapped site features were unavailable in the proposal context; review the full Stage A evidence.")
     if not evidence.get("force_scores"):
@@ -367,6 +370,8 @@ def run_workflow(args):
                 raise FileNotFoundError(f"QGIS Python launcher not found: {qgis}")
             print(f"[GIS] Exporting {plot} from {national}", flush=True)
             execute([str(qgis), "export_nest_plot.py", plot, str(data), "--portable-root", str(national)])
+        elif not (data / "data_extent.geojson").is_file():
+            print("[GIS warning] This existing plot export predates the 500 m margin. It is being reused without a verified margin; export to a new folder and run a fresh analysis to include it.", flush=True)
         pipeline = [
             sys.executable, "run_nest_pipeline.py", "--data-dir", str(data),
             "--out-dir", str(output), "--plot-title", title, "--no-rag", "--skip-render-pack", "--local-dem-only",

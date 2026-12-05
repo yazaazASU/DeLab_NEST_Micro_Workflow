@@ -128,12 +128,17 @@ def main():
         parser.error(f"{args.plot_id} is outside the local 5 km NEST grid.")
     grid_crs, gps = spatial_ref(grid["crs"]), spatial_ref("EPSG:4326")
     cell = box(x, y, 5000, 5000)
+    margin_m = 500
+    data_extent = box(x - margin_m, y - margin_m, 5000 + 2 * margin_m, 5000 + 2 * margin_m)
     output = args.destination
     (output / "rasters").mkdir(exist_ok=True, parents=True)
     write_geojson(output / "boundary.geojson", [{"type": "Feature",
         "geometry": json.loads(projected(cell, grid_crs, gps).ExportToJson()), "properties": {"plot_id": args.plot_id}}])
+    write_geojson(output / "data_extent.geojson", [{"type": "Feature",
+        "geometry": json.loads(projected(data_extent, grid_crs, gps).ExportToJson()),
+        "properties": {"plot_id": args.plot_id, "margin_m": margin_m, "meaning": "requested export extent; individual datasets may be incomplete"}}])
     manifest = json.loads((app / "data/gis-assets/manifest.json").read_text(encoding="utf-8"))
-    records, inventory = clip_vectors(manifest, args.portable_root, cell, grid_crs, gps)
+    records, inventory = clip_vectors(manifest, args.portable_root, data_extent, grid_crs, gps)
     if not records:
         parser.error("No vector features intersect this cell in the local GIS.")
     write_geojson(output / f"{args.plot_id}_all_layers.geojson", records)
@@ -143,11 +148,11 @@ def main():
         ([clean / "land_products/copdem90/egypt.vrt"], "Copernicus_DSM_native.tif", "Copernicus DSM native local mosaic"),
     ]
     for paths, filename, label in raster_jobs:
-        inventory.append(clip_raster(paths, cell, grid_crs, output / "rasters" / filename, label))
+        inventory.append(clip_raster(paths, data_extent, grid_crs, output / "rasters" / filename, label))
     for raster in (inventory[-3], inventory[-1]):
         if raster["status"] != "exported":
             parser.error(f"Required raster unavailable: {raster['name']}")
-    (output / "dataset-inventory.json").write_text(json.dumps({"plot_id": args.plot_id, "datasets": inventory}, indent=2, ensure_ascii=False), encoding="utf-8")
+    (output / "dataset-inventory.json").write_text(json.dumps({"plot_id": args.plot_id, "margin_m": margin_m, "data_extent": "data_extent.geojson", "datasets": inventory}, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"{args.plot_id}: {len(records)} vector features; {sum(bool(r.get('features')) for r in inventory)} intersecting vector layers.")
     for row in inventory:
         if row["status"] == "unavailable" or row["type"] == "raster":

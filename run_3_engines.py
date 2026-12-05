@@ -20,6 +20,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 from shapely.geometry import Point, Polygon, mapping
 from shapely.ops import unary_union
+from site_coverage import assess_site_coverage, read_data_extent, outside_site_limit_area
 
 from heatmap_engine import (
     FORCE_NAMES,
@@ -372,6 +373,8 @@ def run_pipeline(data_dir: str, out_dir: str, plot_name: str, gk_dir: str) -> st
     centroid_ll = boundary_ll.centroid
     proj = LocalProjection(centroid_ll.x, centroid_ll.y)
     boundary_xy = proj.geom_to_xy(boundary_ll)
+    data_extent_ll = read_data_extent(data_dir)
+    data_extent_xy = proj.geom_to_xy(data_extent_ll) if data_extent_ll is not None else None
 
     features_xy = []
     for feat in features_ll:
@@ -645,12 +648,19 @@ def run_pipeline(data_dir: str, out_dir: str, plot_name: str, gk_dir: str) -> st
                 road_feats=road_feats,
                 water_polys=water_polys,
                 built_polys=built_polys,
-                boundary_xy=boundary_xy,
+                boundary_xy=data_extent_xy if data_extent_xy is not None else boundary_xy,
                 terrain_class=terrain_classes[idx],
                 raster_bundle=rb,
                 proj=proj,
             )
             poly_ll = proj.geom_to_ll(poly_xy)
+            coverage = assess_site_coverage(poly_xy, boundary_xy, data_extent_xy)
+            outside_limit = outside_site_limit_area(poly_xy, boundary_xy, data_extent_xy)
+            if outside_limit > 1.0:
+                print(f"[Site rejected] {eng_label} candidate #{local_rank} extends {outside_limit:.1f} m² beyond the 500 m margin.")
+                continue
+            if coverage["message"]:
+                print(f"[Coverage warning] Candidate #{rank_counter}: {coverage['message']} Outside area: {coverage['outside_area_m2']} m².")
             b = poly_ll.bounds
 
             top_drivers = {}
@@ -669,6 +679,7 @@ def run_pipeline(data_dir: str, out_dir: str, plot_name: str, gk_dir: str) -> st
                 "converging_engines": conv,
                 "recommended_strategy": strategy,
                 "terrain_class": terrain_classes[idx],
+                "site_coverage": coverage,
                 "merit_score": round(float(res["hidden"][idx]), 1),
                 "cx": cx,
                 "cy": cy,
@@ -752,6 +763,8 @@ def run_pipeline(data_dir: str, out_dir: str, plot_name: str, gk_dir: str) -> st
         ordered_pool.extend(kept_eng)
 
     all_candidates = ordered_pool
+    if not all_candidates:
+        raise ValueError("Stage A found no eligible sites within the 500 m margin. Review the site geometry or analyze another plot.")
     for c in all_candidates:
         c.pop("_poly_xy", None)
     for idx_r, c in enumerate(all_candidates, start=1):
@@ -772,6 +785,8 @@ def run_pipeline(data_dir: str, out_dir: str, plot_name: str, gk_dir: str) -> st
 
     summary = {
         "plot_label": plot_name,
+        "plot_boundary_geojson": mapping(boundary_ll),
+        "data_extent_geojson": mapping(data_extent_ll) if data_extent_ll is not None else None,
         "spatial_force_layers": FORCE_NAMES,
         "bounds_ll": [[round(ll_min[1], 6), round(ll_min[0], 6)], [round(ll_max[1], 6), round(ll_max[0], 6)]],
         "grid": {"nx": int(len(xs)), "ny": int(len(ys)), "cell_size_m": cell_size},

@@ -342,6 +342,7 @@ def main():
                 f"- **DEM Relief:** {dem_note}",
                 f"- **10 m Open-Land Quadrants:** {quad_note}",
                 f"- **Forces:** {c.get('force_scores')}",
+                f"- **Analysis Coverage:** {(c.get('site_coverage') or {}).get('message') or 'Candidate is within the analyzed plot, or coverage was not recorded.'}",
                 f"- **Water / Nature Dist:** `{c.get('nat_dist_m')} m` | **Road Dist:** `{acc.get('road_dist_m')} m` | **Access:** `{acc.get('score')}/100`",
                 f"- **Nearby Named GIS Features:** {'; '.join(ptrs) if ptrs else 'None named within 1.5 km'}",
             ])

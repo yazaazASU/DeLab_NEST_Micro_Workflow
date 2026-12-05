@@ -32,6 +32,7 @@ from shapely.ops import unary_union
 
 from heatmap_engine import LocalProjection
 from financial_display import REQUIRED_FINANCIAL_EVIDENCE
+from site_coverage import assess_site_coverage, read_plot_boundary, read_data_extent, outside_site_limit_area
 
 FEDDAN_M2 = 4200.833
 
@@ -229,6 +230,10 @@ def _compute_financials(seed: dict, built_gfa_m2: float, site_m2: float) -> tupl
     return fin, econ
 
 
+class SiteOutsideLimit(ValueError):
+    """A candidate or resized project crosses the 500 m site limit."""
+
+
 def build_project_from_seed(seed: dict, stage_a: dict, raster_bundle: Any = None) -> dict:
     rank = int(seed["rank"])
     cands = stage_a.get("candidate_pool") or []
@@ -242,7 +247,19 @@ def build_project_from_seed(seed: dict, stage_a: dict, raster_bundle: Any = None
     site_ll_raw = _ensure_poly(shape(raw_geo))
     c_ll = site_ll_raw.centroid
     proj = LocalProjection(float(c_ll.x), float(c_ll.y))
-    site_m = _scale_site_to_feddans(_ensure_poly(proj.geom_to_meters(site_ll_raw)), float(seed.get("target_feddans", 58.0)))
+    original_site_m = _ensure_poly(proj.geom_to_meters(site_ll_raw))
+    plot_geometry = stage_a.get("plot_boundary_geojson")
+    plot_m = proj.geom_to_meters(shape(plot_geometry)) if plot_geometry else None
+    data_geometry = stage_a.get("data_extent_geojson")
+    data_m = proj.geom_to_meters(shape(data_geometry)) if data_geometry else None
+    outside = outside_site_limit_area(original_site_m, plot_m, data_m)
+    if outside > 1.0:
+        raise SiteOutsideLimit(f"Project #{rank}: candidate extends {outside:.1f} m² beyond the 500 m margin.")
+    site_m = _scale_site_to_feddans(original_site_m, float(seed.get("target_feddans", 58.0)))
+    outside = outside_site_limit_area(site_m, plot_m, data_m)
+    if outside > 1.0:
+        raise SiteOutsideLimit(f"Project #{rank}: resized site extends {outside:.1f} m² beyond the 500 m margin.")
+    site_coverage = assess_site_coverage(site_m, plot_m, data_m)
     site_area_m2 = site_m.area
     site_feddans = site_area_m2 / FEDDAN_M2
 
@@ -300,6 +317,7 @@ def build_project_from_seed(seed: dict, stage_a: dict, raster_bundle: Any = None
         "engine": eng_norm,
         "engine_lenses": seed.get("engine_lenses") or [],
         "candidate_rank": cand.get("site_rank"),
+        "site_coverage": site_coverage,
         "context_warnings": seed.get("context_warnings") or [],
         "site_force_scores": cand.get("force_scores") or {},
         "site_force_score_engine": cand.get("dominant_engine"),
@@ -847,6 +865,14 @@ def main():
     if not stage_a_path.exists():
         raise FileNotFoundError(f"Missing {stage_a_path}")
     stage_a = json.loads(stage_a_path.read_text(encoding="utf-8"))
+    if not stage_a.get("plot_boundary_geojson"):
+        plot_boundary = read_plot_boundary(args.data_dir)
+        if plot_boundary is not None:
+            stage_a["plot_boundary_geojson"] = mapping(plot_boundary)
+    if not stage_a.get("data_extent_geojson"):
+        data_extent = read_data_extent(args.data_dir)
+        if data_extent is not None:
+            stage_a["data_extent_geojson"] = mapping(data_extent)
 
     seeds: list[dict] = []
     if args.seed_file and args.seed_file.exists():
@@ -871,7 +897,18 @@ def main():
             rb = None
 
     seeds.sort(key=lambda s: int(s["rank"]))
-    projects = [build_project_from_seed(s, stage_a, raster_bundle=rb) for s in seeds]
+    projects = []
+    for seed in seeds:
+        try:
+            projects.append(build_project_from_seed(seed, stage_a, raster_bundle=rb))
+        except SiteOutsideLimit as exc:
+            print(f"[Site rejected] {exc}")
+    if not projects:
+        raise ValueError("No projects remain within the 500 m margin. Review the rejected sites or analyze another plot.")
+    for project in projects:
+        coverage = project.get("site_coverage") or {}
+        if coverage.get("message"):
+            print(f"[Coverage warning] Project #{project['rank']}: {coverage['message']}")
 
     div_warnings = audit_portfolio_diversity(projects)
     for w in div_warnings:
@@ -1030,6 +1067,9 @@ def main():
             f"- **Site Selection & GIS Rationale:** {ts.get('why_here', '')} *(Candidate analysis: {p.get('engine', 'Crystals')} · Access: {p.get('access', '—')}/100)*",
             f"- **Selected engine lenses:** {', '.join(str(x).title() for x in p.get('engine_lenses') or []) or 'Not specified'}; candidate analysis source: {p.get('engine', '—')}.",
         ]
+        if (p.get("site_coverage") or {}).get("message"):
+            coverage = p["site_coverage"]
+            lines.append(f"- **Site coverage warning:** {coverage['message']} Outside area: {coverage.get('outside_area_m2') if coverage.get('outside_area_m2') is not None else 'Unknown'} m².")
         if p.get("context_warnings"):
             lines.append("- **Evidence review needed (non-blocking):** " + " ".join(str(w) for w in p["context_warnings"]))
         if er.get("lead") or er.get("peers"):
